@@ -34,7 +34,7 @@ jobs:
           # project answers these probes happily, which is how a stale Site URL went
           # unnoticed; keep this value and that file in step, or set the repository
           # variable when the project really changes.
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://ftqdpebplmucvnzyltry.supabase.co' }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://pahlmmtskmlrhcuevdyc.supabase.co' }}
           # Lovable Cloud owns the backend; keep its published auth fallback valid too.
           LOVABLE_PUBLISHED_URL: https://kryla-dobra-vnutrishnoho-svitu.lovable.app
         # The build writes the commit it came from to /version.json, so this confirms the

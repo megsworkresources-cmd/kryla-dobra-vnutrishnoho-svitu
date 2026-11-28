@@ -9,11 +9,13 @@
  * no table contents, no writes (except `--write`, which rewrites the local contract).
  *
  *   SUPABASE_DB_URL='postgresql://...' bun run db:drift
+ *   SUPABASE_DB_PASSWORD='...' bun run db:drift          # assembles the pooler URI
  *   SUPABASE_DB_URL='postgresql://...' bun run db:drift --write   # adopt the live schema
  *   node scripts/schema-drift.mjs --url 'postgresql://...' --require
  *
  * The connection string is read from SUPABASE_DB_URL, LOVABLE_DB_MIGRATION_URL,
- * POSTGRES_URL or DATABASE_URL, and is never printed.
+ * POSTGRES_URL or DATABASE_URL; when none is set but SUPABASE_DB_PASSWORD is, the
+ * pooler URI is assembled from it and the project ref. It is never printed.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -55,9 +57,31 @@ if (values.help) {
   process.exit(0);
 }
 
+/**
+ * Only the password has to be stored: the project ref and the pooler host are not
+ * secrets, and the full URI from the dashboard is long enough that pasting it into a
+ * secret goes wrong. Supabase requires TLS and its direct host is IPv6-only, so the
+ * assembled URI uses the transaction pooler on 6543.
+ */
+function poolerUrlFromPassword() {
+  const password = process.env.SUPABASE_DB_PASSWORD;
+  if (!password) return undefined;
+  const ref = process.env.SUPABASE_PROJECT_REF || "pahlmmtskmlrhcuevdyc";
+  const user = process.env.SUPABASE_DB_USER || `postgres.${ref}`;
+  const host = process.env.SUPABASE_POOLER_HOST || "aws-1-us-east-1.pooler.supabase.com";
+  const port = process.env.SUPABASE_POOLER_PORT || "6543";
+  // encodeURIComponent leaves !'()* unescaped; PostgreSQL userinfo needs them escaped.
+  const encoded = encodeURIComponent(password).replace(
+    /[!'()*]/g,
+    (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `postgresql://${user}:${encoded}@${host}:${port}/postgres`;
+}
+
 const databaseUrl =
   values.url ??
   process.env.SUPABASE_DB_URL ??
+  poolerUrlFromPassword() ??
   process.env.LOVABLE_DB_MIGRATION_URL ??
   process.env.POSTGRES_URL ??
   process.env.DATABASE_URL ??
@@ -67,12 +91,16 @@ if (!databaseUrl) {
   const message = [
     "No database URL configured, so the deployed schema cannot be compared.",
     "",
-    "Set SUPABASE_DB_URL (Supabase dashboard → Project Settings → Database → Connection",
-    "string → URI) and run again:",
+    "Set the database password (Supabase dashboard → Project Settings → Database →",
+    "Reset database password) and run again — the pooler URI is assembled from it:",
+    "",
+    "  SUPABASE_DB_PASSWORD='...' bun run db:drift",
+    "",
+    "Or set a full URI, which takes precedence:",
     "",
     "  SUPABASE_DB_URL='postgresql://...' bun run db:drift",
     "",
-    "In GitHub Actions, store it as the repository secret SUPABASE_DB_URL.",
+    "In GitHub Actions, store the password as the repository secret SUPABASE_DB_PASSWORD.",
   ].join("\n");
   if (values.require) {
     console.error(`✗ ${message}`);

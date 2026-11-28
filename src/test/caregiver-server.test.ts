@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   getUser: vi.fn(),
@@ -19,10 +19,17 @@ import { verifyCaregiver } from "@/lib/caregiver.functions";
 const verify = () => (verifyCaregiver as unknown as (args: unknown) => Promise<unknown>)({});
 
 describe("caregiver server identity", () => {
+  // The server identity check needs a configured project. Supply it here instead of
+  // relying on a checked-in .env, so the suite passes in CI and on a fresh clone.
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv("SUPABASE_URL", "https://project.supabase.co");
+    vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test");
     mocks.authHeader.mockReturnValue("Bearer validated.token.example");
     mocks.createClient.mockReturnValue({ auth: { getUser: mocks.getUser } });
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
   it("returns only server-verified account identity and forbids shared caching", async () => {
     mocks.getUser.mockResolvedValue({

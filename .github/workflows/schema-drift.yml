@@ -2,10 +2,13 @@
 # supabase/schema-contract.json. The schema was built in the dashboard, so this
 # check is what stops a policy or RPC from being changed without a migration.
 #
-# Needs the repository secret SUPABASE_DB_URL: the pooler URI (Supabase dashboard →
-# Project Settings → Database → Connection string), because this project's direct
-# host is IPv6-only and runners are IPv4. Until the secret exists the run says so in
-# its log and passes, so an unfinished setup is never reported as schema drift.
+# Needs the repository secret SUPABASE_DB_PASSWORD: the database password from
+# Supabase dashboard → Project Settings → Database. The script assembles the pooler
+# URI from it, because this project's direct host is IPv6-only and runners are IPv4,
+# and because a full URI is long enough that storing one by hand goes wrong. A
+# SUPABASE_DB_URL secret still works and takes precedence. Until one of them exists
+# the run says so in its log and passes, so an unfinished setup is never reported as
+# schema drift.
 
 name: Schema drift
 
@@ -40,6 +43,9 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Compare the deployed schema with the migrations
         env:
+          # The short secret this job is meant to use; the script builds the URI.
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          # Kept for a repository that already stores the full URI.
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: node scripts/schema-drift.mjs
       - name: Report failure

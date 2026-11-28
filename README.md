@@ -34,16 +34,16 @@ The public schema was first created by hand in the Supabase dashboard, so it is 
 Compare the deployed database with them:
 
 ```sh
-SUPABASE_DB_URL='postgresql://…' bun run db:drift
+SUPABASE_DB_PASSWORD='…' bun run db:drift
 ```
 
 The check reads only the PostgreSQL catalogue — no table rows, no writes. It fails on a missing or extra policy, a widened grant, a table taken out of RLS, a changed function signature or `search_path`, or a growth limit that disappeared, and names the exact table, policy or function that differs. When the deployed schema is the one you want, adopt it deliberately and review the diff before committing:
 
 ```sh
-SUPABASE_DB_URL='postgresql://…' bun run db:drift --write
+SUPABASE_DB_PASSWORD='…' bun run db:drift --write
 ```
 
-`SUPABASE_DB_URL` is Supabase → Project Settings → Database → Connection string → the **pooler** URI: this project's direct host resolves to IPv6 only and CI runners have none, so the direct string always times out there. The script sends unnamed statements because the pooler defaults to transaction mode. Store it as the repository secret `SUPABASE_DB_URL`; the **Schema drift** workflow (`.github/workflows/schema-drift.yml`) runs daily at 05:43 UTC and on demand, and opens or updates an issue when the deployed schema differs. Until the secret exists the run says it is not configured and passes, so an unfinished setup is not reported as drift — the schema has been compared by hand in the meantime.
+`SUPABASE_DB_PASSWORD` is the database password from Supabase → Project Settings → Database (reset it there if it was never recorded). The script assembles the **pooler** URI from it, the project ref and `aws-1-us-east-1.pooler.supabase.com:6543`: this project's direct host resolves to IPv6 only and CI runners have none, so the direct string always times out there, and only the password has to be stored. It sends unnamed statements because the pooler defaults to transaction mode. Set the same value as the repository secret `SUPABASE_DB_PASSWORD`; the **Schema drift** workflow (`.github/workflows/schema-drift.yml`) runs daily at 05:43 UTC and on demand, and opens or updates an issue when the deployed schema differs. A full `SUPABASE_DB_URL` secret still works and takes precedence. Until either secret exists the run says it is not configured and passes, so an unfinished setup is not reported as drift — the schema has been compared by hand in the meantime.
 
 CI also runs `src/test/schema-migration-contract.test.ts`, which keeps the migration, the contract and the generated Supabase types (`src/integrations/supabase/types.ts`) in step without a database connection. Change the migration and the contract together.
 
@@ -67,8 +67,11 @@ Install [Bun](https://bun.sh/docs/installation), then run:
 
 ```sh
 bun install --frozen-lockfile
+cp .env.example .env   # public Supabase values; .env itself is not tracked
 bun run dev
 ```
+
+`.env` is local and untracked, so a stale copy can never quietly become the build a host serves. Production builds read `.env.production`, which holds the same public values and is tracked. The Supabase URL and publishable key are public by design — row level security protects the data — and the service role key never belongs in either file.
 
 ## Validation
 

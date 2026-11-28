@@ -23,10 +23,13 @@ import { parseArgs } from "node:util";
 import postgres from "postgres";
 import { diffSchema } from "./schema-drift-core.mjs";
 
-try {
-  process.loadEnvFile?.(".env");
-} catch {
-  // A missing .env is fine: the check reports that it is not configured.
+// Local values live in .env.local (untracked); .env is kept for older checkouts.
+for (const file of [".env.local", ".env"]) {
+  try {
+    process.loadEnvFile?.(file);
+  } catch {
+    // A missing file is fine: the check reports that it is not configured.
+  }
 }
 
 const CONTRACT_PATH = path.resolve("supabase/schema-contract.json");

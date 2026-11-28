@@ -67,11 +67,13 @@ Install [Bun](https://bun.sh/docs/installation), then run:
 
 ```sh
 bun install --frozen-lockfile
-cp .env.example .env   # public Supabase values; .env itself is not tracked
+cp .env.example .env.local   # public Supabase values; .env.local is not tracked
 bun run dev
 ```
 
-`.env` is local and untracked, so a stale copy can never quietly become the build a host serves. Production builds read `.env.production`, which holds the same public values and is tracked. The Supabase URL and publishable key are public by design — row level security protects the data — and the service role key never belongs in either file.
+`.env.local` is local and untracked, so a stale copy can never quietly become the build a host serves — that is how a committed `.env` kept production pointed at an unreachable backend. The Supabase URL and publishable key are public by design (row level security protects the data), and the service role key never belongs in any of these files.
+
+Production currently takes its two public values from the tracked `.env.production`, because Vercel has no Supabase variables configured. Moving them into Vercel → Project → Settings → Environment Variables as `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` and `VITE_SUPABASE_PROJECT_ID` is what allows `.env.production` to be deleted; until then, deleting it builds a client with no backend.
 
 ## Validation
 

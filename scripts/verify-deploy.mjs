@@ -20,10 +20,13 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
-try {
-  process.loadEnvFile?.(".env");
-} catch {
-  // A missing .env is fine; the auth checks are skipped without a Supabase URL.
+// Local values live in .env.local (untracked); .env is kept for older checkouts.
+for (const file of [".env.local", ".env"]) {
+  try {
+    process.loadEnvFile?.(file);
+  } catch {
+    // A missing file is fine; the auth checks are skipped without a Supabase URL.
+  }
 }
 
 const DEFAULT_BASE = "https://kryla-dobra-vnutrishnoho-svitu.vercel.app";

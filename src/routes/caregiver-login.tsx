@@ -12,6 +12,7 @@ import {
   startResendCooldown,
 } from "@/lib/caregiver-session";
 import { caregiverAuthError, isEmailNotConfirmed } from "@/lib/caregiver-auth-error";
+import { CAREGIVER_PASSWORD_MIN_LENGTH } from "@/lib/caregiver-password";
 
 type Mode = "signin" | "signup" | "forgot";
 
@@ -205,7 +206,7 @@ function CaregiverLogin() {
               <input
                 type="password"
                 required
-                minLength={mode === "signup" ? 8 : undefined}
+                minLength={mode === "signup" ? CAREGIVER_PASSWORD_MIN_LENGTH : undefined}
                 autoComplete={mode === "signup" ? "new-password" : "current-password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

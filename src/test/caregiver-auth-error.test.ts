@@ -21,7 +21,7 @@ describe("caregiver auth errors", () => {
   });
 
   it("maps password and redirect failures", () => {
-    expect(caregiverAuthError({ code: "weak_password" }, "signup")).toContain("8");
+    expect(caregiverAuthError({ code: "weak_password" }, "signup")).toContain("12");
     expect(caregiverAuthError({ code: "same_password" }, "update")).toContain("відрізнятися");
     expect(caregiverAuthError({ code: "redirect_to_not_allowed" }, "forgot")).toContain(
       "налаштоване",

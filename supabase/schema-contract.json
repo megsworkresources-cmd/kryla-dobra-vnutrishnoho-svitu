@@ -1,6 +1,28 @@
 {
   "$comment": "Expected shape of the deployed public schema. `bun run db:drift` compares the live database against this file and against supabase/migrations/20261127180000_baseline_public_schema.sql, and fails when a policy, grant, column or function has drifted. Expressions are compared after normalisation (case, whitespace, parentheses and casts are ignored), so formatting alone is not drift. Only the security-relevant surface is listed: RLS, policies, table grants, function identity/returns/security/search_path/grants, and a few required body fragments of each RPC.",
   "tables": {
+    "public.ai_usage_burst": {
+      "rls": true,
+      "columns": {
+        "user_id": { "type": "uuid", "nullable": false, "default": null },
+        "kind": { "type": "text", "nullable": false, "default": null },
+        "window_start": { "type": "timestamp with time zone", "nullable": false, "default": null },
+        "used": { "type": "integer", "nullable": false, "default": "0" }
+      },
+      "grants": { "anon": [], "authenticated": [] },
+      "policies": {}
+    },
+    "public.ai_usage_daily": {
+      "rls": true,
+      "columns": {
+        "user_id": { "type": "uuid", "nullable": false, "default": null },
+        "day": { "type": "date", "nullable": false, "default": null },
+        "kind": { "type": "text", "nullable": false, "default": null },
+        "used": { "type": "integer", "nullable": false, "default": "0" }
+      },
+      "grants": { "anon": [], "authenticated": [] },
+      "policies": {}
+    },
     "public.shared_sunflowers": {
       "rls": true,
       "columns": {
@@ -78,6 +100,23 @@
     }
   },
   "functions": {
+    "public.reserve_ai_call(text,integer,integer,integer)": {
+      "returns": "TABLE(allowed boolean, reason text, user_used integer, global_used integer)",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "config": ["search_path=public"],
+      "grants": { "anon": [], "authenticated": ["EXECUTE"] },
+      "bodyMustInclude": [
+        "uid uuid := auth.uid()",
+        "coalesce auth.jwt ->> is_anonymous",
+        "on conflict (user_id, day, kind)",
+        "used = ai_usage_daily.used + 1",
+        "p_burst_limit",
+        "p_user_daily_limit",
+        "p_global_daily_limit",
+        "today - 8"
+      ]
+    },
     "public.grow_sunflower(integer,boolean)": {
       "returns": "TABLE(stage smallint, capped boolean)",
       "security": "DEFINER",

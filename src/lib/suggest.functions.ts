@@ -12,8 +12,8 @@ export const askHelper = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data, context }) => {
-    const { allowAi } = await import("./ai-quota.server");
-    if (!allowAi("helper", context.userId, 10, 60 * 60 * 1000))
+    const { reserveAiCall } = await import("./ai-quota.server");
+    if (!(await reserveAiCall(context.supabase, "helper")).allowed)
       return { ok: false as const, error: "busy" };
     const { suggestActivity, SuggestError } = await import("./suggest.server");
     try {

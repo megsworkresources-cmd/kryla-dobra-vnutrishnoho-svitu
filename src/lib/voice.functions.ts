@@ -24,12 +24,13 @@ export const speakNatural = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data, context }) => {
-    const { allowAi } = await import("./ai-quota.server");
-    if (!allowAi("voice", context.userId, 60, 60 * 60 * 1000))
-      return { ok: false as const, error: "busy" };
     const { isAppLine } = await import("./i18n");
-    // Only app-written lines may be voiced; anything else falls back to device speech.
+    // Only app-written lines may be voiced; anything else falls back to device speech,
+    // and a rejected line never spends the account's AI quota.
     if (!isAppLine(data.text)) return { ok: false as const, error: "not_allowed" };
+    const { reserveAiCall } = await import("./ai-quota.server");
+    if (!(await reserveAiCall(context.supabase, "voice")).allowed)
+      return { ok: false as const, error: "busy" };
     const { synthesize, VoiceError } = await import("./voice.server");
     try {
       return {

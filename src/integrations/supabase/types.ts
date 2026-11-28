@@ -38,6 +38,48 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_usage_burst: {
+        Row: {
+          kind: string
+          used: number
+          user_id: string
+          window_start: string
+        }
+        Insert: {
+          kind: string
+          used?: number
+          user_id: string
+          window_start: string
+        }
+        Update: {
+          kind?: string
+          used?: number
+          user_id?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
+      ai_usage_daily: {
+        Row: {
+          day: string
+          kind: string
+          used: number
+          user_id: string
+        }
+        Insert: {
+          day: string
+          kind: string
+          used?: number
+          user_id: string
+        }
+        Update: {
+          day?: string
+          kind?: string
+          used?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       shared_sunflowers: {
         Row: {
           flower_id: string
@@ -67,6 +109,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      reserve_ai_call: {
+        Args: {
+          p_burst_limit: number
+          p_global_daily_limit: number
+          p_kind: string
+          p_user_daily_limit: number
+        }
+        Returns: {
+          allowed: boolean
+          global_used: number
+          reason: string
+          user_used: number
+        }[]
+      }
       delete_my_account: { Args: never; Returns: undefined }
       grow_sunflower: {
         Args: { new_stage: number; opt_in: boolean }

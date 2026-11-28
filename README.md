@@ -45,7 +45,13 @@ SUPABASE_DB_PASSWORD='…' bun run db:drift --write
 
 `SUPABASE_DB_PASSWORD` is the database password from Supabase → Project Settings → Database (reset it there if it was never recorded). The script assembles the **pooler** URI from it, the project ref and `aws-1-us-east-1.pooler.supabase.com:6543`: this project's direct host resolves to IPv6 only and CI runners have none, so the direct string always times out there, and only the password has to be stored. It sends unnamed statements because the pooler defaults to transaction mode. Set the same value as the repository secret `SUPABASE_DB_PASSWORD`; the **Schema drift** workflow (`.github/workflows/schema-drift.yml`) runs daily at 05:43 UTC and on demand, and opens or updates an issue when the deployed schema differs. A full `SUPABASE_DB_URL` secret still works and takes precedence. Until either secret exists the run says it is not configured and passes, so an unfinished setup is not reported as drift — the schema has been compared by hand in the meantime.
 
-CI also runs `src/test/schema-migration-contract.test.ts`, which keeps the migration, the contract and the generated Supabase types (`src/integrations/supabase/types.ts`) in step without a database connection. Change the migration and the contract together.
+CI also runs `src/test/schema-migration-contract.test.ts`, which keeps the migrations, the contract and the generated Supabase types (`src/integrations/supabase/types.ts`) in step without a database connection. Change the migration and the contract together.
+
+## AI limits
+
+Every AI route (story, helper, voice) is charged before the model is called, against three limits that live in Postgres rather than in memory: a five-minute burst per account, a per-account daily cap, and a whole-app daily ceiling that is the money stop. `src/lib/ai-quota.server.ts` holds the per-account numbers; the ceiling can be lowered without a deploy with `AI_DAILY_CALL_CEILING`. A call is counted when it is allowed, so a failure keeps the charge — the ceiling has to hold even when every request fails afterwards.
+
+The counters are two deny-all tables (`ai_usage_daily`, `ai_usage_burst`) written only by the `reserve_ai_call` definer RPC, which increments and decides in one statement, so concurrent requests serialise instead of both slipping past a limit. A restart, a deploy or a second worker cannot reset them. If the RPC cannot answer, the route refuses the call: a missing limiter never means unlimited spend.
 
 ## Branch protection
 

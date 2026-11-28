@@ -15,8 +15,8 @@ export const makeStory = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(StoryInput)
   .handler(async ({ data, context }) => {
-    const { allowAi } = await import("./ai-quota.server");
-    if (!allowAi("story", context.userId, 6, 60 * 60 * 1000))
+    const { reserveAiCall } = await import("./ai-quota.server");
+    if (!(await reserveAiCall(context.supabase, "story")).allowed)
       return {
         ok: false as const,
         error: "busy",

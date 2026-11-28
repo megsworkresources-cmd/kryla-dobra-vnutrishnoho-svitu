@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/lib/i18n";
 import { RECOVERY_KEY, recoveryRequested } from "@/lib/caregiver-session";
 import { caregiverAuthError } from "@/lib/caregiver-auth-error";
+import { CAREGIVER_PASSWORD_MIN_LENGTH } from "@/lib/caregiver-password";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
@@ -110,7 +111,7 @@ function ResetPassword() {
               <input
                 type="password"
                 required
-                minLength={8}
+                minLength={CAREGIVER_PASSWORD_MIN_LENGTH}
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

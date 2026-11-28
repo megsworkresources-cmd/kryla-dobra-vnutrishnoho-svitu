@@ -1,3 +1,5 @@
+import { WEAK_PASSWORD_MESSAGE } from "./caregiver-password";
+
 export type CaregiverAuthMode = "signin" | "signup" | "forgot" | "resend" | "update";
 
 type AuthFailure = { code?: string; status?: number; name?: string };
@@ -9,7 +11,7 @@ const CODE_MESSAGES: Record<string, string> = {
   email_exists: "Акаунт з цією поштою вже існує. Увійдіть або відновіть пароль.",
   email_already_confirmed: "Ця електронна пошта вже підтверджена. Увійдіть.",
   user_not_found: "Акаунт не знайдено. Перевірте адресу або створіть новий.",
-  weak_password: "Пароль має містити щонайменше 8 символів.",
+  weak_password: WEAK_PASSWORD_MESSAGE,
   same_password: "Новий пароль має відрізнятися від старого.",
   email_address_invalid: "Перевірте адресу електронної пошти.",
   signup_disabled: "Створення акаунтів зараз вимкнено.",

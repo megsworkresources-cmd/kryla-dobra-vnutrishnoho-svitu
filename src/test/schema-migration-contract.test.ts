@@ -1,18 +1,23 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * The baseline migration is what a rebuild runs; the contract is what the drift check
- * compares the deployed database against. They are two views of one schema, so every
- * object must appear in both. This test keeps them from drifting apart without a
- * database connection, which also covers pull requests in CI.
+ * The migrations are what a rebuild runs; the contract is what the drift check compares
+ * the deployed database against. They are two views of one schema, so every object must
+ * appear in both. This test keeps them from drifting apart without a database
+ * connection, which also covers pull requests in CI.
+ *
+ * Every migration is read, not just the baseline: a new table or RPC lands in its own
+ * file, and a test that only knew the baseline would report it as undeclared.
  */
 const root = process.cwd();
-const migration = readFileSync(
-  path.join(root, "supabase/migrations/20261127180000_baseline_public_schema.sql"),
-  "utf8",
-);
+const migrationsDirectory = path.join(root, "supabase/migrations");
+const migration = readdirSync(migrationsDirectory)
+  .filter((name) => name.endsWith(".sql"))
+  .sort()
+  .map((name) => readFileSync(path.join(migrationsDirectory, name), "utf8"))
+  .join("\n");
 const contract = JSON.parse(
   readFileSync(path.join(root, "supabase/schema-contract.json"), "utf8"),
 ) as {

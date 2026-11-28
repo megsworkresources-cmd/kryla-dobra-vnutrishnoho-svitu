@@ -1462,7 +1462,7 @@ const EN: Record<string, string> = {
     "Confirm your email using the link in the message, then sign in.",
   "Акаунт з цією поштою вже існує. Увійдіть або відновіть пароль.":
     "An account with this email already exists. Sign in or reset your password.",
-  "Пароль має містити щонайменше 8 символів.": "The password must contain at least 8 characters.",
+  "Пароль має містити щонайменше 12 символів.": "The password must be at least 12 characters.",
   "Новий пароль має відрізнятися від старого.":
     "The new password must be different from the old one.",
   "Перевірте адресу електронної пошти.": "Check the email address.",

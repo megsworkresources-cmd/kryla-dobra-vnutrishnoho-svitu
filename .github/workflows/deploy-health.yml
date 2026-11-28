@@ -47,23 +47,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           ASSIGNEE: ${{ github.repository_owner }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          EVENT: ${{ github.event_name }}
-          COMMIT: ${{ github.sha }}
+          TITLE: "[deploy-health] Production check failed"
+          # Body assembled by GitHub, not the shell: a multi-line printf inside run:
+          # collapses on the runner and the step then died with exit 127 instead of
+          # filing the issue.
+          BODY: |
+            The production deployment health check failed.
+
+            - Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+            - Trigger: ${{ github.event_name }}
+            - Commit: ${{ github.sha }}
+            - Site: https://kryla-dobra-vnutrishnoho-svitu.vercel.app
+
+            Inspect the failed step in the run log. This issue is reused for consecutive failures; close it once the check is green.
         run: |
-          title="[deploy-health] Production check failed"
-          body="$(printf '%s\\n' \\
-            'The production deployment health check failed.' \\
-            '' \\
-            "- Run: $RUN_URL" \\
-            "- Trigger: $EVENT" \\
-            "- Commit: $COMMIT" \\
-            '- Site: https://kryla-dobra-vnutrishnoho-svitu.vercel.app' \\
-            '' \\
-            'Inspect the failed step in the run log. This issue is reused for consecutive failures; close it once the check is green.')"
-          existing=$(gh issue list --state open --search 'deploy-health in:title' --json number,title --jq '.[] | select(.title == "[deploy-health] Production check failed") | .number' | head -n 1)
+          existing=$(gh issue list --state open --limit 100 --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n 1)
           if [ -n "$existing" ]; then
-            gh issue comment "$existing" --body "$body"
+            gh issue comment "$existing" --body "$BODY"
           else
-            gh issue create --title "$title" --body "$body" --assignee "$ASSIGNEE"
+            gh issue create --title "$TITLE" --body "$BODY" --assignee "$ASSIGNEE"
           fi

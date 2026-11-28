@@ -99,6 +99,10 @@ const sql = postgres(databaseUrl, {
   connect_timeout: 15,
   // Supabase requires TLS; a local override opts out with ?sslmode=disable.
   ssl: /sslmode=disable/.test(databaseUrl) ? false : "require",
+  // The direct host is IPv6-only on new projects, so CI reaches the database
+  // through Supavisor, whose default 6543 port is transaction mode. That mode
+  // cannot keep prepared statements between transactions, so send unnamed ones.
+  prepare: false,
   onnotice: () => {},
 });
 

@@ -43,7 +43,7 @@ The check reads only the PostgreSQL catalogue — no table rows, no writes. It f
 SUPABASE_DB_URL='postgresql://…' bun run db:drift --write
 ```
 
-`SUPABASE_DB_URL` is Supabase → Project Settings → Database → Connection string → URI. Store it as the repository secret `SUPABASE_DB_URL`; the **Schema drift** workflow (`.github/workflows/schema-drift.yml`) runs daily at 05:43 UTC and on demand, and opens or updates an issue when the deployed schema differs. Without the secret it fails with setup instructions rather than passing quietly.
+`SUPABASE_DB_URL` is Supabase → Project Settings → Database → Connection string → the **pooler** URI: this project's direct host resolves to IPv6 only and CI runners have none, so the direct string always times out there. The script sends unnamed statements because the pooler defaults to transaction mode. Store it as the repository secret `SUPABASE_DB_URL`; the **Schema drift** workflow (`.github/workflows/schema-drift.yml`) runs daily at 05:43 UTC and on demand, and opens or updates an issue when the deployed schema differs. Until the secret exists the run says it is not configured and passes, so an unfinished setup is not reported as drift — the schema has been compared by hand in the meantime.
 
 CI also runs `src/test/schema-migration-contract.test.ts`, which keeps the migration, the contract and the generated Supabase types (`src/integrations/supabase/types.ts`) in step without a database connection. Change the migration and the contract together.
 

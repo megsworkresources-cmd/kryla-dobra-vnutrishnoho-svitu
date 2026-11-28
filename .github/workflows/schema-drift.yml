@@ -2,9 +2,10 @@
 # supabase/schema-contract.json. The schema was built in the dashboard, so this
 # check is what stops a policy or RPC from being changed without a migration.
 #
-# Needs the repository secret SUPABASE_DB_URL (Supabase dashboard → Project
-# Settings → Database → Connection string → URI). Without it the check fails
-# loudly with instructions instead of passing silently.
+# Needs the repository secret SUPABASE_DB_URL: the pooler URI (Supabase dashboard →
+# Project Settings → Database → Connection string), because this project's direct
+# host is IPv6-only and runners are IPv4. Until the secret exists the run says so in
+# its log and passes, so an unfinished setup is never reported as schema drift.
 
 name: Schema drift
 
@@ -40,27 +41,26 @@ jobs:
       - name: Compare the deployed schema with the migrations
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-        run: node scripts/schema-drift.mjs --require
+        run: node scripts/schema-drift.mjs
       - name: Report failure
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           ASSIGNEE: ${{ github.repository_owner }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          EVENT: ${{ github.event_name }}
+          TITLE: "[schema-drift] Deployed schema differs from the migrations"
+          # Assembled by GitHub: a multi-line printf inside run: collapses on the runner.
+          BODY: |
+            The deployed Supabase schema no longer matches supabase/migrations and supabase/schema-contract.json.
+
+            - Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+            - Trigger: ${{ github.event_name }}
+
+            Open the run log for the exact table, policy, grant or function that differs, then either add the change to a migration or run `bun run db:drift --write` after reviewing the live schema.
         run: |
-          title="[schema-drift] Deployed schema differs from the migrations"
-          body="$(printf '%s\n' \
-            'The deployed Supabase schema no longer matches supabase/migrations and supabase/schema-contract.json.' \
-            '' \
-            "- Run: $RUN_URL" \
-            "- Trigger: $EVENT" \
-            '' \
-            'Open the run log for the exact table, policy, grant or function that differs, then either add the change to a migration or run `bun run db:drift --write` after reviewing the live schema.')"
-          existing="$(gh issue list --state open --search 'schema-drift in:title' --json number,title --jq '.[] | select(.title == "[schema-drift] Deployed schema differs from the migrations") | .number' | head -n 1)"
+          existing=$(gh issue list --state open --limit 100 --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n 1)
           if [ -n "$existing" ]; then
-            gh issue comment "$existing" --body "$body"
+            gh issue comment "$existing" --body "$BODY"
           else
-            gh issue create --title "$title" --body "$body" --assignee "$ASSIGNEE"
+            gh issue create --title "$TITLE" --body "$BODY" --assignee "$ASSIGNEE"
           fi

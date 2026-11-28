@@ -33,7 +33,7 @@ const migrationPolicies = [
   ...migration.matchAll(/create policy (?:"([^"]+)"|(\w+)) on public\.(\w+)/gi),
 ].map((match) => ({ name: match[1] ?? match[2], table: `public.${match[3]}` }));
 
-/** `new_stage integer, opt_in boolean` → `integer,boolean`, matching pg_get_function_identity_arguments. */
+/** `new_stage integer, opt_in boolean` → `integer,boolean`, the identity the drift reader builds. */
 const identityArguments = (argumentsList: string) =>
   argumentsList
     .split(",")

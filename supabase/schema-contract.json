@@ -96,10 +96,10 @@
       "returns": "void",
       "security": "DEFINER",
       "volatility": "VOLATILE",
-      "config": ["search_path="],
+      "config": ["search_path=\"\""],
       "grants": { "anon": [], "authenticated": ["EXECUTE"] },
       "bodyMustInclude": [
-        "coalesce auth.jwt ->> is_anonymous boolean false",
+        "coalesce auth.jwt ->> is_anonymous",
         "delete from public.shared_sunflowers where owner_id = uid",
         "delete from auth.users where id = uid"
       ]

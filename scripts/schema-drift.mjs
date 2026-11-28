@@ -132,7 +132,9 @@ async function readSnapshot() {
   `;
   const functions = await sql`
     select
-      format('%I.%I(%s)', n.nspname, p.proname, pg_get_function_identity_arguments(p.oid)) as identity,
+      -- Identity arguments keep parameter names on PostgreSQL 17 ("new_stage integer,
+      -- opt_in boolean"), so build the bare signature the contract lists instead.
+      format('%I.%I(%s)', n.nspname, p.proname, replace(oidvectortypes(p.proargtypes), ', ', ',')) as identity,
       p.proname as name,
       pg_get_function_result(p.oid) as returns,
       case when p.prosecdef then 'DEFINER' else 'INVOKER' end as security,

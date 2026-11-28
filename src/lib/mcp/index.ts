@@ -1,8 +1,9 @@
 import { auth, defineMcp } from "@lovable.dev/mcp-js";
 import listActivities from "./tools/list-activities";
 import getActivity from "./tools/get-activity";
+import { resolveSupabaseProjectRef } from "../supabase-project";
 
-const projectRef = import.meta.env["VITE_SUPABASE_PROJECT_ID"] ?? "project-ref-unset";
+const projectRef = resolveSupabaseProjectRef(import.meta.env["VITE_SUPABASE_PROJECT_ID"]);
 
 export default defineMcp({
   name: "kryla-dobra-vnutrishnoho-svitu",

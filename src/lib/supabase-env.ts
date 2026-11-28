@@ -1,3 +1,5 @@
+import { resolveSupabaseTarget } from "./supabase-project";
+
 /**
  * Public Supabase project config for server-side code.
  *
@@ -41,7 +43,7 @@ function warnIfRuntimeHostDiffers(publicUrl: string | undefined, runtimeUrl: str
 export function supabaseProjectUrl(): string | undefined {
   const runtimeUrl = runtimeEnv("SUPABASE_URL");
   warnIfRuntimeHostDiffers(BUILD_URL, runtimeUrl);
-  return (BUILD_URL || runtimeUrl)?.replace(/\/+$/, "");
+  return resolveSupabaseTarget(BUILD_URL || runtimeUrl, undefined).url.replace(/\/+$/, "");
 }
 
 let warnedAboutKeyMismatch = false;
@@ -59,5 +61,5 @@ export function supabasePublishableKey(): string | undefined {
       "[Supabase] SUPABASE_PUBLISHABLE_KEY differs from the built project's key; using the build-time key.",
     );
   }
-  return BUILD_PUBLISHABLE_KEY || runtimeKey;
+  return resolveSupabaseTarget(BUILD_URL, BUILD_PUBLISHABLE_KEY || runtimeKey).key;
 }

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
 import { ArrowLeft, Minus, Plus, Maximize2, X } from "lucide-react";
-import map from "@/assets/world-map.jpg";
+import map from "@/assets/world-map.webp";
 import { PLACES } from "@/content/places";
 import { BottomNav } from "@/components/BottomNav";
 import { LangToggle } from "@/components/LangToggle";

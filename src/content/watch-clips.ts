@@ -1,12 +1,12 @@
 import type { CartoonShot } from "@/components/CartoonStage";
-import welcome from "@/assets/welcome.jpg";
-import meadow from "@/assets/meadow.jpg";
-import night from "@/assets/night.jpg";
-import forest from "@/assets/forest.jpg";
-import clouds from "@/assets/clouds.jpg";
-import path from "@/assets/path.jpg";
-import studio from "@/assets/studio.jpg";
-import safe from "@/assets/safe.jpg";
+import welcome from "@/assets/welcome.webp";
+import meadow from "@/assets/meadow.webp";
+import night from "@/assets/night.webp";
+import forest from "@/assets/forest.webp";
+import clouds from "@/assets/clouds.webp";
+import path from "@/assets/path.webp";
+import studio from "@/assets/studio.webp";
+import safe from "@/assets/safe.webp";
 
 export interface WatchClip {
   id: string;

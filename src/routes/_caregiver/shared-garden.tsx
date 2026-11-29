@@ -14,7 +14,7 @@ import { readGarden, shareSunflower } from "@/lib/shared-garden.functions";
 import { careCount, growthStage, useStore } from "@/lib/store";
 import { pluralUk, useT } from "@/lib/i18n";
 import recorded from "@/assets/video/recorded-sunflower-growth.mp4.asset.json";
-import meadow from "@/assets/meadow.jpg";
+import meadow from "@/assets/meadow.webp";
 import { useOnline } from "@/hooks/use-online";
 
 export const Route = createFileRoute("/_caregiver/shared-garden")({

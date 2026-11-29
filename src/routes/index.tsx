@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import welcome from "@/assets/welcome.jpg";
+import welcome from "@/assets/welcome.webp";
 import { AddToHomeScreen } from "@/components/AddToHomeScreen";
 import { BottomNav } from "@/components/BottomNav";
 import { LangToggle } from "@/components/LangToggle";
@@ -41,6 +41,7 @@ function Welcome() {
         alt={t("Соняшникове поле, біла хатка й річка на світанку")}
         width={1088}
         height={1920}
+        fetchPriority="high"
         className="absolute inset-0 h-full w-full object-cover animate-kenburns"
       />
       <div className="absolute inset-0 veil-home" aria-hidden />

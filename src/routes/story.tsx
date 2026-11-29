@@ -2,7 +2,7 @@ import { ReportAi } from "@/components/GrownUpLink";
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { BookOpen, Sparkles, Square, Volume2 } from "lucide-react";
-import night from "@/assets/night.jpg";
+import night from "@/assets/night.webp";
 import { Btn, Scene } from "@/components/Scene";
 import { CharacterSay } from "@/components/Character";
 import { MagicStage } from "@/components/MagicStage";

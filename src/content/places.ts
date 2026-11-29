@@ -1,11 +1,11 @@
-import forest from "@/assets/forest.jpg";
-import meadow from "@/assets/meadow.jpg";
-import clouds from "@/assets/clouds.jpg";
-import night from "@/assets/night.jpg";
-import path from "@/assets/path.jpg";
-import safe from "@/assets/safe.jpg";
-import studio from "@/assets/studio.jpg";
-import welcome from "@/assets/welcome.jpg";
+import forest from "@/assets/forest.webp";
+import meadow from "@/assets/meadow.webp";
+import clouds from "@/assets/clouds.webp";
+import night from "@/assets/night.webp";
+import path from "@/assets/path.webp";
+import safe from "@/assets/safe.webp";
+import studio from "@/assets/studio.webp";
+import welcome from "@/assets/welcome.webp";
 
 export interface Place {
   id: string;

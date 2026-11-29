@@ -3,7 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Btn } from "@/components/Scene";
 import { ChevronRight, Settings2, Users } from "lucide-react";
-import map from "@/assets/world-map.jpg";
+import map from "@/assets/world-map.webp";
 import { PLACES, placeImage } from "@/content/places";
 import { BottomNav } from "@/components/BottomNav";
 import { LangToggle } from "@/components/LangToggle";

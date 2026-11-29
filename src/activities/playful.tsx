@@ -6,7 +6,7 @@ import { Glyph, type GlyphName } from "@/components/Glyph";
 import { chime, sfx } from "@/lib/audio";
 import { useT } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
-import welcome from "@/assets/welcome.jpg";
+import welcome from "@/assets/welcome.webp";
 
 /**
  * The three gentle games from the playful-planet screen: fireflies to wake,

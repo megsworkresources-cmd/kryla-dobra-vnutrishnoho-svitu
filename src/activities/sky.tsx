@@ -1,7 +1,7 @@
 import { CharacterSay } from "@/components/Character";
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
-import night from "@/assets/night.jpg";
+import night from "@/assets/night.webp";
 import { Btn, DoneCard } from "@/components/Scene";
 import { Guided } from "@/components/Activity";
 import { StoryFilm } from "@/components/StoryFilm";

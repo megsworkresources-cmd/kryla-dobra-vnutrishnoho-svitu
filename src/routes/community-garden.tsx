@@ -20,7 +20,7 @@ import { careCount, growthStage, useStore, waterFlower } from "@/lib/store";
 import { pluralUk, useT } from "@/lib/i18n";
 import { useOnline } from "@/hooks/use-online";
 import recorded from "@/assets/video/recorded-sunflower-growth.mp4.asset.json";
-import meadow from "@/assets/meadow.jpg";
+import meadow from "@/assets/meadow.webp";
 
 export const Route = createFileRoute("/community-garden")({
   head: () =>

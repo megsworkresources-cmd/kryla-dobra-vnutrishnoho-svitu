@@ -31,6 +31,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { authTransition, RECOVERY_KEY } from "@/lib/caregiver-session";
 import { safeReturnPath } from "@/lib/caregiver-guard";
 import { stopSpeaking, syncSpeechVolume, unlockSpeech } from "@/lib/speak";
+import { SITE_URL } from "@/content/site-url";
 
 function NotFoundComponent() {
   const t = useT();
@@ -113,7 +114,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content: "Чарівний світ для дітей, де можна пізнавати почуття, дихати й заспокоюватися.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:site_name", content: "Тихе Місце" },
+      { property: "og:locale", content: "uk_UA" },
+      { property: "og:image", content: `${SITE_URL}/og.jpg` },
+      { property: "og:image:width", content: "1392" },
+      { property: "og:image:height", content: "752" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: `${SITE_URL}/og.jpg` },
     ],
     links: [
       { rel: "stylesheet", href: appCss },

@@ -32,6 +32,7 @@ import { Route as ResourcesRouteImport } from './routes/resources'
 import { Route as SafeRouteImport } from './routes/safe'
 import { Route as SafeDrawingRouteImport } from './routes/safe-drawing'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as StoryRouteImport } from './routes/story'
 import { Route as StrollRouteImport } from './routes/stroll'
 import { Route as TogetherRouteImport } from './routes/together'
@@ -170,6 +171,11 @@ const SafeDrawingRoute = SafeDrawingRouteImport.update({
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StoryRoute = StoryRouteImport.update({
@@ -322,6 +328,7 @@ export interface FileRoutesByFullPath {
   '/safe': typeof SafeRoute
   '/safe-drawing': typeof SafeDrawingRoute
   '/settings': typeof SettingsRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/story': typeof StoryRoute
   '/stroll': typeof StrollRoute
   '/together': typeof TogetherRoute
@@ -371,6 +378,7 @@ export interface FileRoutesByTo {
   '/safe': typeof SafeRoute
   '/safe-drawing': typeof SafeDrawingRoute
   '/settings': typeof SettingsRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/story': typeof StoryRoute
   '/stroll': typeof StrollRoute
   '/together': typeof TogetherRoute
@@ -422,6 +430,7 @@ export interface FileRoutesById {
   '/safe': typeof SafeRoute
   '/safe-drawing': typeof SafeDrawingRoute
   '/settings': typeof SettingsRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/story': typeof StoryRoute
   '/stroll': typeof StrollRoute
   '/together': typeof TogetherRoute
@@ -473,6 +482,7 @@ export interface FileRouteTypes {
     | '/safe'
     | '/safe-drawing'
     | '/settings'
+    | '/sitemap.xml'
     | '/story'
     | '/stroll'
     | '/together'
@@ -522,6 +532,7 @@ export interface FileRouteTypes {
     | '/safe'
     | '/safe-drawing'
     | '/settings'
+    | '/sitemap.xml'
     | '/story'
     | '/stroll'
     | '/together'
@@ -572,6 +583,7 @@ export interface FileRouteTypes {
     | '/safe'
     | '/safe-drawing'
     | '/settings'
+    | '/sitemap.xml'
     | '/story'
     | '/stroll'
     | '/together'
@@ -623,6 +635,7 @@ export interface RootRouteChildren {
   SafeRoute: typeof SafeRoute
   SafeDrawingRoute: typeof SafeDrawingRoute
   SettingsRoute: typeof SettingsRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   StoryRoute: typeof StoryRoute
   StrollRoute: typeof StrollRoute
   TogetherRoute: typeof TogetherRoute
@@ -809,6 +822,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/story': {
@@ -1027,6 +1047,7 @@ const rootRouteChildren: RootRouteChildren = {
   SafeRoute: SafeRoute,
   SafeDrawingRoute: SafeDrawingRoute,
   SettingsRoute: SettingsRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   StoryRoute: StoryRoute,
   StrollRoute: StrollRoute,
   TogetherRoute: TogetherRoute,

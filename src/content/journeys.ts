@@ -1,4 +1,5 @@
 import type { HubItem } from "@/components/Hub";
+import { SITE_URL } from "./site-url";
 import { t } from "@/lib/i18n";
 
 export const JOURNEYS = {
@@ -95,7 +96,17 @@ export function pageHead(title: string, description: string) {
       { property: "og:title", content: trTitle },
       { property: "og:description", content: trDesc },
       { property: "og:type", content: "website" },
+      { property: "og:site_name", content: t("Тихе Місце") },
+      { property: "og:locale", content: "uk_UA" },
+      { property: "og:image", content: `${SITE_URL}/og.jpg` },
+      { property: "og:image:width", content: "1392" },
+      { property: "og:image:height", content: "752" },
+      {
+        property: "og:image:alt",
+        content: t("Соняшникове поле, біла хатка й річка на світанку"),
+      },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: `${SITE_URL}/og.jpg` },
     ],
   };
 }

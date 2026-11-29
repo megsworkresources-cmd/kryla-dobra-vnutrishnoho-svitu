@@ -4,6 +4,7 @@ import { AddToHomeScreen } from "@/components/AddToHomeScreen";
 import { BottomNav } from "@/components/BottomNav";
 import { LangToggle } from "@/components/LangToggle";
 import { t, useT } from "@/lib/i18n";
+import { SITE_URL } from "@/content/site-url";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -21,7 +22,11 @@ export const Route = createFileRoute("/")({
         content: t("Почуття, дихання, казки й творчість для дітей. Без реєстрації, без реклами."),
       },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: `${SITE_URL}/` },
+      { property: "og:image", content: `${SITE_URL}/og.jpg` },
+      { property: "og:image:alt", content: t("Соняшникове поле, біла хатка й річка на світанку") },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: `${SITE_URL}/og.jpg` },
     ],
   }),
   component: Welcome,

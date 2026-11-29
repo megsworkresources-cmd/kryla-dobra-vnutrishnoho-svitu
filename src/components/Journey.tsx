@@ -36,7 +36,7 @@ export function JourneyActivity({
   const ownVisual =
     (place === "meadow" && (id === "flower" || id === "wave" || id === "square")) ||
     (place === "clouds" && id === "jar") ||
-    (place === "studio" && id === "heart") ||
+    (place === "studio" && ["draw", "feel", "heart"].includes(id)) ||
     (place === "sky" && ["star", "lantern", "bridge", "seed", "rain", "sleep"].includes(id));
   return (
     <Scene

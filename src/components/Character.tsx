@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pause, Play, Volume2 } from "lucide-react";
 import { CHARACTERS, type CharId } from "@/content/characters";
 import { CHARACTER_MEDIA } from "@/content/character-media";
-import { Glyph, type GlyphName } from "./Glyph";
 import { getSpeechState, speak, useSpeechState } from "@/lib/speak";
 import { useAudioUnlocked } from "@/lib/audio";
 import { useStore } from "@/lib/store";
@@ -14,14 +13,6 @@ import { primeSilentVideo, whenTouched } from "@/lib/media-unlock";
 export type Mood = "talk" | "listen" | "think" | "cheer" | "calm";
 /** Body action the character acts out so the child can copy it. */
 export type Action = "squeeze" | "shrug" | "feet" | "settle" | "look" | "breathe";
-const MOOD_MARK: Record<Mood, GlyphName | ""> = {
-  talk: "",
-  // Listening is shown by the character's own pose, not a floating glyph by the head.
-  listen: "",
-  think: "cloud",
-  cheer: "sparkle",
-  calm: "leaf",
-};
 
 function CharacterLoop({
   who,
@@ -137,75 +128,86 @@ function CharacterLoop({
     };
   }, []);
 
+  // The control sits under the portrait, never on it: her face and the drawn picture
+  // stay unobstructed at every size, including the smallest frames.
+  const control = (label: string, onClick: () => void, icon: ReactNode) => (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className="mt-1 flex h-11 w-11 items-center justify-center rounded-full bg-card text-card-foreground shadow-soft"
+    >
+      {icon}
+    </button>
+  );
+
   if (!wantsVideo || failed) {
     return (
-      <span className="relative inline-block">
+      <div className="flex flex-col items-center">
         <img
           key={pulse}
           src={poster}
           alt={c.name}
           className={`${className} w-auto object-contain drop-shadow-md ${imageClass}`}
         />
-        {!failed && (
-          <button
-            type="button"
-            aria-label={t("Грати відео")}
-            title={t("Грати відео")}
-            onClick={() => {
+        {!failed &&
+          control(
+            t("Грати відео"),
+            () => {
               manualRef.current = true;
               setManual(true);
               setPlaying(true);
-            }}
-            className="absolute bottom-1 right-1 flex h-11 w-11 items-center justify-center rounded-full bg-card/90 text-card-foreground shadow-soft"
-          >
-            <Play size={16} aria-hidden />
-          </button>
-        )}
-      </span>
+            },
+            <Play size={16} aria-hidden />,
+          )}
+      </div>
     );
   }
 
   return (
-    <div className={`relative ${className} aspect-[9/16] overflow-hidden rounded-2xl bg-secondary`}>
-      <video
-        ref={(el) => {
-          video.current = el;
-          primeSilentVideo(el);
-        }}
-        src={CHARACTER_MEDIA[who]}
-        poster={poster}
-        muted
-        loop
-        playsInline
-        preload="metadata"
-        aria-hidden="true"
-        tabIndex={-1}
-        className="h-full w-full object-cover"
-        onPlaying={() => {
-          const media = video.current;
-          if (!media) return;
-          ownPause.current = false;
-          if (!playing || document.hidden) pauseMedia(media);
-          else claimVideo(media);
-        }}
-        onPause={() => {
-          // The flag is cleared by the event it was armed for, not by a timer.
-          if (ownPause.current) {
+    <div className="flex flex-col items-center">
+      <div
+        className={`relative ${className} aspect-[9/16] overflow-hidden rounded-2xl bg-secondary`}
+      >
+        <video
+          ref={(el) => {
+            video.current = el;
+            primeSilentVideo(el);
+          }}
+          src={CHARACTER_MEDIA[who]}
+          poster={poster}
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          aria-hidden="true"
+          tabIndex={-1}
+          className="h-full w-full object-cover"
+          onPlaying={() => {
+            const media = video.current;
+            if (!media) return;
             ownPause.current = false;
-            return;
-          }
-          if (playing) setPlaying(false);
-        }}
-        onError={() => {
-          setFailed(true);
-          setPlaying(false);
-        }}
-      />
-      <button
-        type="button"
-        aria-label={t(playing ? "Пауза" : "Грати")}
-        title={t(playing ? "Пауза" : "Грати")}
-        onClick={() => {
+            if (!playing || document.hidden) pauseMedia(media);
+            else claimVideo(media);
+          }}
+          onPause={() => {
+            // The flag is cleared by the event it was armed for, not by a timer.
+            if (ownPause.current) {
+              ownPause.current = false;
+              return;
+            }
+            if (playing) setPlaying(false);
+          }}
+          onError={() => {
+            setFailed(true);
+            setPlaying(false);
+          }}
+        />
+      </div>
+      {control(
+        t(playing ? "Пауза" : "Грати"),
+        () => {
           const next = !playing;
           setPlaying(next);
           const el = video.current;
@@ -214,11 +216,9 @@ function CharacterLoop({
           primeSilentVideo(el);
           claimVideo(el);
           void el.play().catch(() => {});
-        }}
-        className="absolute bottom-1 right-1 flex h-11 w-11 items-center justify-center rounded-full bg-card/90 text-card-foreground shadow-soft"
-      >
-        {playing ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />}
-      </button>
+        },
+        playing ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />,
+      )}
     </div>
   );
 }
@@ -260,7 +260,6 @@ export function CharacterSay({
     speak(text, { who });
   }, [text, autoSpeak, voiceOn, who, audioReady]);
   const h = { sm: "h-24", md: "h-32 sm:h-40", lg: "h-44 sm:h-56" }[size];
-  const mark = MOOD_MARK[mood];
   const motion = action
     ? `animate-act-${action}`
     : mood === "cheer"
@@ -272,9 +271,8 @@ export function CharacterSay({
     <figure
       className={`grid min-w-0 grid-cols-1 items-end gap-3 sm:flex ${side === "right" ? "sm:flex-row-reverse" : ""}`}
     >
-      <div className="relative mx-auto shrink-0 sm:mx-0">
+      <div className="mx-auto shrink-0 sm:mx-0">
         <CharacterLoop who={who} poster={c.image} className={h} imageClass={motion} pulse={pulse} />
-        {mark && <Glyph name={mark} className="absolute -top-1 right-0 h-7 w-7 animate-float" />}
       </div>
       <figcaption
         key={`b${pulse}`}

@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import welcome from "@/assets/welcome.webp";
+import welcome640 from "@/assets/welcome-640.webp";
+import welcome900 from "@/assets/welcome-900.webp";
 import { AddToHomeScreen } from "@/components/AddToHomeScreen";
 import { BottomNav } from "@/components/BottomNav";
 import { LangToggle } from "@/components/LangToggle";
@@ -38,6 +40,8 @@ function Welcome() {
     <div className="relative flex min-h-[max(100svh,54rem)] flex-col overflow-hidden bg-paper">
       <img
         src={welcome}
+        srcSet={`${welcome640} 640w, ${welcome900} 900w, ${welcome} 1088w`}
+        sizes="100vw"
         alt={t("Соняшникове поле, біла хатка й річка на світанку")}
         width={1088}
         height={1920}

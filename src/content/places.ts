@@ -1,11 +1,13 @@
-import forest from "@/assets/forest.webp";
-import meadow from "@/assets/meadow.webp";
-import clouds from "@/assets/clouds.webp";
-import night from "@/assets/night.webp";
-import path from "@/assets/path.webp";
-import safe from "@/assets/safe.webp";
-import studio from "@/assets/studio.webp";
-import welcome from "@/assets/welcome.webp";
+// Cards, map markers and quest tiles are small: they use 480 px thumbnails so
+// the world map does not download several full paintings at once.
+import forest from "@/assets/forest-thumb.webp";
+import meadow from "@/assets/meadow-thumb.webp";
+import clouds from "@/assets/clouds-thumb.webp";
+import night from "@/assets/night-thumb.webp";
+import path from "@/assets/path-thumb.webp";
+import safe from "@/assets/safe-thumb.webp";
+import studio from "@/assets/studio-thumb.webp";
+import welcome from "@/assets/welcome-thumb.webp";
 
 export interface Place {
   id: string;

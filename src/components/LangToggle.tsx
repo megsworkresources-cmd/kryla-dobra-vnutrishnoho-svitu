@@ -4,7 +4,9 @@ import { sfx } from "@/lib/audio";
 /** Small, always-visible UA / EN language switch. */
 export function LangToggle({ night }: { night?: boolean | undefined }) {
   const lang = useStore((s) => s.lang);
-  const btn = (l: "uk" | "en", label: string, name: string) => (
+  // The group is labelled "Мова / Language"; each button is named by the very
+  // letters it shows, so voice control and screen readers agree with the screen.
+  const btn = (l: "uk" | "en", label: string) => (
     <button
       type="button"
       onClick={() => {
@@ -14,7 +16,6 @@ export function LangToggle({ night }: { night?: boolean | undefined }) {
         }
       }}
       aria-pressed={lang === l}
-      aria-label={`${name} (${label})`}
       className={`h-11 min-w-11 rounded-full px-2.5 text-xs font-extrabold press ${lang === l ? "bg-primary text-primary-foreground" : night ? "text-moon" : "text-foreground"}`}
     >
       {label}
@@ -26,8 +27,8 @@ export function LangToggle({ night }: { night?: boolean | undefined }) {
       aria-label="Мова / Language"
       className={`${night ? "night-card" : "paper-card"} flex h-12 shrink-0 items-center gap-0.5 rounded-full px-1`}
     >
-      {btn("uk", "UA", "Українська")}
-      {btn("en", "EN", "English")}
+      {btn("uk", "UA")}
+      {btn("en", "EN")}
     </div>
   );
 }

@@ -64,7 +64,7 @@ function Card({ r, L }: { r: Resource; L: (b: Bi) => string }) {
       <div className="flex items-start gap-3">
         <div
           aria-hidden
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/15 font-bold text-primary"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xl font-bold text-primary"
         >
           {initials}
         </div>

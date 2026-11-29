@@ -112,7 +112,6 @@ export function BottomNav({ night }: { night?: boolean | undefined }) {
               {sectionStop && sectionStop.to !== path ? (
                 <Link
                   to={sectionStop.to as never}
-                  aria-label={t("Відкрити всі вправи цього місця")}
                   className="press flex min-h-11 min-w-0 items-center gap-1 text-xs font-extrabold uppercase tracking-wide"
                 >
                   <Glyph name="map" className="h-3.5 w-3.5 shrink-0" />
@@ -132,7 +131,6 @@ export function BottomNav({ night }: { night?: boolean | undefined }) {
             {/* Adults look for the resource directory by name: keep it in the bar itself. */}
             <Link
               to="/resources"
-              aria-label={t("Ресурси для батьків")}
               aria-current={path === "/resources" ? "page" : undefined}
               className={`${card} press flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-[0.7rem] font-extrabold uppercase tracking-wide ${
                 path === "/resources" ? "ring-2 ring-ring" : ""
@@ -153,7 +151,6 @@ export function BottomNav({ night }: { night?: boolean | undefined }) {
                   to={back.to as never}
                   activeOptions={{ exact: true }}
                   className={`${card} press flex min-h-14 min-w-0 flex-col justify-center gap-0.5 px-3 text-left`}
-                  aria-label={t("Назад: {l}", { l: t(back.label) })}
                 >
                   <span className="flex items-center gap-1 text-xs font-extrabold uppercase tracking-wide opacity-80">
                     <ChevronLeft className="h-3.5 w-3.5 shrink-0" aria-hidden />
@@ -184,7 +181,6 @@ export function BottomNav({ night }: { night?: boolean | undefined }) {
                   to={next.to as never}
                   activeOptions={{ exact: true }}
                   className="press flex min-h-14 min-w-0 flex-col items-end justify-center gap-0.5 rounded-2xl bg-primary px-3 text-right text-primary-foreground shadow-soft"
-                  aria-label={t("Далі: {l}", { l: t(next.label) })}
                 >
                   <span className="flex items-center gap-1 text-xs font-extrabold uppercase tracking-wide">
                     {t("Далі")}

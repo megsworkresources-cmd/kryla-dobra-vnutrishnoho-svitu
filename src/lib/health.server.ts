@@ -45,9 +45,12 @@ interface HealthEnv {
 
 function readEnv(): HealthEnv {
   const env = typeof process === "undefined" ? {} : process.env;
+  // The VITE_ names are what the browser client is built with; probe the same
+  // project it uses, so a stale server-only override cannot report a different
+  // database than the one the app actually reads.
   return {
-    supabaseUrl: env["SUPABASE_URL"] || env["VITE_SUPABASE_URL"],
-    supabaseKey: env["SUPABASE_PUBLISHABLE_KEY"] || env["VITE_SUPABASE_PUBLISHABLE_KEY"],
+    supabaseUrl: env["VITE_SUPABASE_URL"] || env["SUPABASE_URL"],
+    supabaseKey: env["VITE_SUPABASE_PUBLISHABLE_KEY"] || env["SUPABASE_PUBLISHABLE_KEY"],
     providerKey: env["LOVABLE_API_KEY"],
   };
 }

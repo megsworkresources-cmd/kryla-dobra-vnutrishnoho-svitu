@@ -250,12 +250,13 @@ Status values: Not started · In progress · Blocked · Done · Deferred.
 | P0 | C2.1 Controller + contact on privacy page | F | Not started | contact details | |
 | P0 | Apply `20261130190000` delete scope, then restore the wider deletion wording on `/privacy` | D | Done | Applied to `pahlmmtskmlrhcuevdyc` on 2026-11-30 through the Supabase integration; wording restored in the same change | |
 | P0 | Clean up the stale `SUPABASE_URL` on Vercel (`vnfroqbkxvomvgtamnpf.supabase.co`). It is **not** the AI fault: `src/lib/supabase-env.ts` prefers the build-time `pahlmmtskmlrhcuevdyc.supabase.co` project the browser signs in to, and only warns about the runtime value, so auth already uses the right database. Removing it stops the diagnostics from pointing at the wrong cause | D | Not started | Vercel env `SUPABASE_URL` | |
-| P0 | Set `LOVABLE_API_KEY` on the host. `20261130180000_ai_cost_credits.sql` is now applied (health reports `reserve_ai_credit` true), but without the key every story, helper answer and natural voice still fails closed | D | Blocked | `LOVABLE_API_KEY` | |
+| P0 | Set `LOVABLE_API_KEY` on the host. AI-off is now a complete, honest mode (2026-11-30): the helper answers from the catalogue with a trusted-adult path, stories and voices skip the quota charge, and every surface says when the app-written fallback is in use. The key is still required for generated stories, model answers and natural voices | D | Blocked | `LOVABLE_API_KEY` | |
 | P0 | C2.2 Legal review of privacy & data flows | L | Not started | counsel engaged | |
 | P0 | C2.3 AI helper scope for children | F, L | Not started | decision | |
-| P0 | C2.7 Distress handling reviewed by psychologist | UR, P | Not started | partner | |
+| P0 | C2.7 Distress handling reviewed by psychologist. The new local fallback already routes harm/abuse language to a trusted adult without a model (2026-11-30); the wording still needs sign-off | UR, P | In progress | partner | |
 | P0 | B11 Analytics/click-tracking decision | F, L | Done | None — the app ships no analytics or click tracking (2026-11-30) | |
 | P0 | B9 Real-device audio/video check | D | Not started | devices | |
+| P0 | Deploy gate: canonical, sitemap, robots and health now run on every push to `main` (2026-11-30), waiting for that commit to go live before checking. Vercel deploys independently, so a red run is a post-deploy alarm, not a block | D | Done | None | |
 | P0 | A4/B2–B4 OG image, sitemap, canonical | D | In progress — sitemap, absolute `og:image`/`og:url` and a self-referencing canonical on every page ship as of 2026-11-30; absolute links follow `VITE_SITE_URL`, so the final domain is one build value | domain | |
 | P1 | A1/A2 Remove Kryla Dobra from README/MCP | D | In progress — README renamed to Тихе Місце on 2026-11-30; the MCP server name still waits on a check of clients already connected | check connected MCP clients | |
 | P1 | B6–B8, B10 install, low-bandwidth, offline, a11y | D, UR | Not started | devices | |

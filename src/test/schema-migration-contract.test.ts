@@ -47,11 +47,18 @@ const identityArguments = (argumentsList: string) =>
     .map((argument) => argument.split(/\s+/).pop())
     .join(",");
 
+/** A later migration may remove an object an earlier one created; only the survivors are live. */
+const droppedFunctions = unique(
+  [...migration.matchAll(/drop function if exists public\.(\w+)\(([^)]*)\)/gi)].map(
+    (match) => `public.${match[1]}(${identityArguments(match[2] ?? "")})`,
+  ),
+);
+
 const migrationFunctions = unique(
   [...migration.matchAll(/create or replace function public\.(\w+)\(([^)]*)\)/gi)].map(
     (match) => `public.${match[1]}(${identityArguments(match[2] ?? "")})`,
   ),
-);
+).filter((identity) => !droppedFunctions.includes(identity));
 
 describe("baseline migration and schema contract", () => {
   it("declares the same tables", () => {

@@ -49,9 +49,9 @@ CI also runs `src/test/schema-migration-contract.test.ts`, which keeps the migra
 
 ## AI limits
 
-Every AI route (story, helper, voice) is charged before the model is called, against three limits that live in Postgres rather than in memory: a five-minute burst per account, a per-account daily cap, and a whole-app daily ceiling that is the money stop. `src/lib/ai-quota.server.ts` holds the per-account numbers; the ceiling can be lowered without a deploy with `AI_DAILY_CALL_CEILING`. A call is counted when it is allowed, so a failure keeps the charge — the ceiling has to hold even when every request fails afterwards.
+Every AI route (story, helper, voice) is charged before the model is called, against three limits that live in Postgres rather than in memory: a five-minute burst per account, a per-account daily cap, and a whole-app daily ceiling that is the money stop. Charges are **credits, not calls**: one credit is one US dollar of model spend, and each kind has its own price (`AI_CREDIT_COST` in `src/lib/ai-quota.server.ts`), so the ceiling measures money rather than traffic. The per-account numbers live in the same file; the whole-app ceiling can be lowered without a deploy with `AI_DAILY_CREDIT_CEILING`. A call is charged when it is allowed, so a failure keeps the charge — the ceiling has to hold even when every request fails afterwards.
 
-The counters are two deny-all tables (`ai_usage_daily`, `ai_usage_burst`) written only by the `reserve_ai_call` definer RPC, which increments and decides in one statement, so concurrent requests serialise instead of both slipping past a limit. A restart, a deploy or a second worker cannot reset them. If the RPC cannot answer, the route refuses the call: a missing limiter never means unlimited spend.
+The counters are two deny-all tables (`ai_usage_daily`, `ai_usage_burst`) written only by the `reserve_ai_credit` definer RPC, which increments and decides in one statement, so concurrent requests serialise instead of both slipping past a limit. They record both a call count (`used`, for telemetry) and the credit spend (`cost`, which the limits are enforced on). A restart, a deploy or a second worker cannot reset them. If the RPC cannot answer, the route refuses the call: a missing limiter never means unlimited spend.
 
 ## Branch protection
 

@@ -7,7 +7,8 @@
         "user_id": { "type": "uuid", "nullable": false, "default": null },
         "kind": { "type": "text", "nullable": false, "default": null },
         "window_start": { "type": "timestamp with time zone", "nullable": false, "default": null },
-        "used": { "type": "integer", "nullable": false, "default": "0" }
+        "used": { "type": "integer", "nullable": false, "default": "0" },
+        "cost": { "type": "numeric", "nullable": false, "default": "0" }
       },
       "grants": { "anon": [], "authenticated": [] },
       "policies": {}
@@ -18,7 +19,8 @@
         "user_id": { "type": "uuid", "nullable": false, "default": null },
         "day": { "type": "date", "nullable": false, "default": null },
         "kind": { "type": "text", "nullable": false, "default": null },
-        "used": { "type": "integer", "nullable": false, "default": "0" }
+        "used": { "type": "integer", "nullable": false, "default": "0" },
+        "cost": { "type": "numeric", "nullable": false, "default": "0" }
       },
       "grants": { "anon": [], "authenticated": [] },
       "policies": {}
@@ -100,8 +102,8 @@
     }
   },
   "functions": {
-    "public.reserve_ai_call(text,integer,integer,integer)": {
-      "returns": "TABLE(allowed boolean, reason text, user_used integer, global_used integer)",
+    "public.reserve_ai_credit(text,numeric,numeric,numeric,numeric)": {
+      "returns": "TABLE(allowed boolean, reason text, user_used numeric, global_used numeric)",
       "security": "DEFINER",
       "volatility": "VOLATILE",
       "config": ["search_path=public"],
@@ -111,9 +113,12 @@
         "coalesce auth.jwt ->> is_anonymous",
         "on conflict (user_id, day, kind)",
         "used = ai_usage_daily.used + 1",
+        "cost = ai_usage_daily.cost + excluded.cost",
+        "p_cost",
         "p_burst_limit",
         "p_user_daily_limit",
         "p_global_daily_limit",
+        "sum cost",
         "today - 8"
       ]
     },

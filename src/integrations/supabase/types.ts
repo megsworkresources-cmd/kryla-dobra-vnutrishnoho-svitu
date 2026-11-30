@@ -109,9 +109,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      reserve_ai_call: {
+      reserve_ai_credit: {
         Args: {
           p_burst_limit: number
+          p_cost: number
           p_global_daily_limit: number
           p_kind: string
           p_user_daily_limit: number

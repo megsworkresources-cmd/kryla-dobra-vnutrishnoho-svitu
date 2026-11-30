@@ -140,6 +140,27 @@ function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="uk">
       <head>
+        {/*
+          The hero heading paints in Philosopher 700, and both subsets load on every
+          page. These are written here rather than in `head().links` because the
+          router orders font preloads after the stylesheet and every modulepreload,
+          which makes them too late to help. Keep this list to the faces used above
+          the fold: extra preloads compete with the stylesheet for bandwidth.
+        */}
+        <link
+          rel="preload"
+          href="/fonts/philosopher-700-cyrillic.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="preload"
+          href="/fonts/philosopher-700-latin.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
         <HeadContent />
       </head>
       <body>

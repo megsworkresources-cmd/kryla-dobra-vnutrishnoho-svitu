@@ -12,6 +12,8 @@ export interface Character {
   name: string;
   image: string;
   role: string;
+  /** Grammatical gender, so Ukrainian verbs and adjectives agree with the hero. */
+  gender: "f" | "m";
   about: string;
   greet: string;
   cheer: string[];
@@ -24,6 +26,7 @@ export const CHARACTERS: Record<CharId, Character> = {
     name: "Соломія",
     image: solomiya,
     role: "Провідниця світу",
+    gender: "f",
     about: "Любить соняшники й нічне небо. Знає, що всі почуття — важливі.",
     greet: "Привіт! Я Соломія. Рада, що ти тут.",
     cheer: [
@@ -38,6 +41,7 @@ export const CHARACTERS: Record<CharId, Character> = {
     name: "Тарас",
     image: taras,
     role: "Допитливий дослідник",
+    gender: "m",
     about: "Ставить безліч запитань і шукає рішення.",
     greet: "Гей! Я Тарас. Маю для тебе цікаве запитання!",
     cheer: ["Ого, оце ідея!", "Ти справжній дослідник!", "Класно придумано!"],
@@ -48,6 +52,7 @@ export const CHARACTERS: Record<CharId, Character> = {
     name: "Оленка",
     image: olenka,
     role: "Тиха подружка",
+    gender: "f",
     about: "Іноді соромиться, а з ведмедиком Бурчиком завжди спокійніше.",
     greet: "Привіт… Я Оленка. Подихаймо разом?",
     cheer: ["Мені стало спокійніше разом із тобою.", "Дякую, що не поспішав."],
@@ -58,6 +63,7 @@ export const CHARACTERS: Record<CharId, Character> = {
     name: "Марко",
     image: marko,
     role: "Вдумливий художник",
+    gender: "m",
     about: "Малює в блокноті все, що відчуває, і вміє дивитися на думки з різних боків.",
     greet: "Привіт, я Марко. Подивимось на це уважно?",
     cheer: ["Гарно помічено.", "Ти подумав дуже глибоко."],
@@ -68,6 +74,7 @@ export const CHARACTERS: Record<CharId, Character> = {
     name: "Дарина",
     image: daryna,
     role: "Смілива мандрівниця",
+    gender: "f",
     about: "Не боїться пробувати нове, хоч іноді й хвилюється.",
     greet: "Привіт! Я Дарина. Готовий до маленької пригоди?",
     cheer: ["Так тримати!", "Це був сміливий крок!", "Я пишаюся тобою!"],
@@ -78,6 +85,7 @@ export const CHARACTERS: Record<CharId, Character> = {
     name: "Їжачок Ліхтарик",
     image: lihtaryk,
     role: "Охоронець Лісу почуттів",
+    gender: "m",
     about: "Своїм ліхтариком освітлює навіть найтемніші почуття.",
     greet: "Пф-пф! Я Ліхтарик. Посвічу тобі стежку до почуттів.",
     cheer: ["Мій ліхтарик засяяв яскравіше!", "Ти добре знаєш свої почуття."],

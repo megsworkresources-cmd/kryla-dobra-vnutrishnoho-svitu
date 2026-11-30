@@ -80,16 +80,16 @@ const EN: Record<string, string> = {
     "Showing the garden saved {n} days ago. Refresh to see new flowers.",
   "Можна було просто дихати й нічого не вирішувати.":
     "It was enough to breathe and decide nothing at all.",
-  "Сум був поруч. {who} не проганяв його — просто сидів разом із ним.":
-    "Sadness was nearby. {who} did not chase it away — just sat with it.",
+  "Сум був поруч. {who} не проганяє його — просто сидить разом із ним.":
+    "Sadness was nearby. {who} does not chase it away — just sits with it.",
   "Хвилювання скидалося на маленьку хмарку: вона є, і з нею можна йти далі.":
     "The worry was like a small cloud: it is there, and you can keep walking with it.",
-  "Злість була гарячою, як чай. {who} дав їй трохи місця й вибрав, що робити далі.":
-    "The anger was hot as tea. {who} gave it some room and chose what to do next.",
+  "Злість була гарячою, як чай. {who} дає їй трохи місця й обирає, що робити далі.":
+    "The anger was hot as tea. {who} gives it some room and chooses what to do next.",
   "Було чим пишатися: маленький крок виявився справжнім.":
     "There was something to be proud of: a small step turned out to be real.",
-  "Цікавість тягнула вперед, і {who} обережно ступив далі.":
-    "Curiosity pulled forward, and {who} took a careful step on.",
+  "Цікавість тягне вперед, і {who} обережно ступає далі.":
+    "Curiosity pulls forward, and {who} takes a careful step on.",
   "У саду пахло землею й соняшниками, а листя шепотіло.":
     "The garden smelled of earth and sunflowers, and the leaves were whispering.",
   "Ліс шумів тихо, і стежка сама вела вперед.":
@@ -106,10 +106,10 @@ const EN: Record<string, string> = {
     "The path was ordinary, but the steps on it were your own.",
   "У безпечному місці було тепло, і ніхто не квапив.":
     "The safe place was warm, and nobody hurried you.",
-  "{who} прийшов у {place}. Там було тихо, і можна було не поспішати.":
-    "{who} came to {place}. It was quiet there, and there was no need to hurry.",
-  "Спочатку {who} просто стояв. Потім зробив один маленький крок — невеликий, але свій.":
-    "At first {who} just stood. Then came one small step — not big, but their own.",
+  "{who} приходить у {place}. Там тихо, і можна не поспішати.":
+    "{who} comes to {place}. It is quiet there, and there is no need to hurry.",
+  "Спочатку {who} просто стоїть. Потім робить один маленький крок — невеликий, але свій.":
+    "At first {who} just stands. Then comes one small step — not big, but their own.",
   "Казка про {place}, де було тепло": "A story about {place}, where it was warm",
   "Політика конфіденційності": "Privacy policy",
   "Статистика відвідувань": "Visit statistics",
@@ -149,18 +149,18 @@ const EN: Record<string, string> = {
   "Видалити акаунт": "Delete account",
   "Так, видалити назавжди": "Yes, delete forever",
   "Не вдалося видалити акаунт. Спробуйте ще раз.": "Couldn't delete the account. Please try again.",
-  "Одного ранку {who} вирушив у {place}, тримаючи в кишені маленький камінчик на щастя.":
-    "One morning {who} set off to {place}, holding a little lucky pebble in a pocket.",
-  "Увечері {who} тихенько зазирнув у {place} — там світився теплий вогник.":
-    "In the evening {who} quietly peeked into {place}, where a warm little light was glowing.",
-  "{who} посміхнувся сам до себе й помахав місцю на прощання, знаючи, що можна повернутися.":
-    "{who} smiled and waved goodbye to the place, knowing it was always possible to come back.",
-  "Їжачок Ліхтарик присвітив стежку, і {who} спокійно рушив додому.":
-    "Lantern the Hedgehog lit up the path, and {who} calmly headed home.",
+  "Одного ранку {who} вирушає у {place}, тримаючи в кишені маленький камінчик на щастя.":
+    "One morning {who} sets off to {place}, holding a little lucky pebble in a pocket.",
+  "Увечері {who} тихенько зазирає у {place} — там світиться теплий вогник.":
+    "In the evening {who} quietly peeks into {place}, where a warm little light is glowing.",
+  "{who} всміхається собі й махає місцю на прощання, знаючи, що можна повернутися.":
+    "{who} smiles to themself and waves goodbye to the place, knowing it is always possible to come back.",
+  "Їжачок Ліхтарик присвічує стежку, і {who} спокійно рушає додому.":
+    "Lantern the Hedgehog lights up the path, and {who} calmly heads home.",
   "Маленька пригода в місці: {place}": "A little adventure in {place}",
   "Тихий вечір: {place}": "A quiet evening: {place}",
-  "Ця казка не мусить закінчуватися правильно. Достатньо, що {who} був тут.":
-    "This story does not have to end the right way. It is enough that {who} was here.",
+  "Ця казка не мусить закінчуватися правильно. Достатньо, що {who} тут.":
+    "This story does not have to end the right way. It is enough that {who} is here.",
   "Чарівне місце": "A magical place",
   "Було тихо, і можна було не поспішати.": "It was quiet, and there was no need to hurry.",
   "Складено в застосунку": "Written in the app",

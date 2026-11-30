@@ -78,8 +78,10 @@ export async function generateStory(input: StoryData, apiKey: string | undefined
   const place = PLACES.find((p) => p.id === input.place);
   if (!place) throw failure(400, input.lang);
   const age = input.age;
+  const heroNoun =
+    who.id === "lihtaryk" ? "їжачок" : who.gender === "f" ? "дівчинка" : "хлопчик";
   const system = `Ти — український дитячий казкар застосунку «Тихе Місце». Створи лагідну, образну коротку казку для дитини ${age} років.
-Головний герой: ${who.name}. Місце: ${place.name}. Емоційна тема: ${FEELINGS[input.feeling].uk}.
+Головний герой: ${who.name} (${heroNoun}, узгоджуй рід дієслів і прикметників із героєм). Місце: ${place.name}. Емоційна тема: ${FEELINGS[input.feeling].uk}.
 Пиши тепло, просто й цікаво, з українськими природними деталями. Жодного насильства, смерті, жахів, осуду, діагнозів, медичних обіцянок або тиску. Жодне почуття не є поганим. Не пропонуй затримувати подих. Не проси особисті дані.
 Рівно 4 сцени, кожна — 2–3 прості речення. Завершення — одне ніжне речення, яке лишає надію, але не стверджує, що все ідеально. Не використовуй Markdown.`;
   try {

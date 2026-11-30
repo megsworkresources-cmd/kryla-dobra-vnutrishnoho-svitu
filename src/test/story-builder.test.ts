@@ -35,6 +35,39 @@ it("writes the English story in English", () => {
   expect(all).toContain("Solomiya");
 });
 
+it("keeps Ukrainian grammar agreeing with every hero, whatever their gender", () => {
+  // Past-tense verbs in Ukrainian carry gender, so "{who} прийшов" is wrong for
+  // Соломія, Оленка and Дарина. The app-written story uses present tense instead,
+  // and this guards every character against a masculine-only verb creeping back.
+  const masculineOnly = [
+    "прийшов",
+    "стояв",
+    "посміхнувся",
+    "рушив",
+    "зазирнув",
+    "вирушив",
+    "проганяв",
+    "сидів",
+    "дав їй",
+    "вибрав",
+    "ступив",
+    "був тут",
+  ];
+  const heroes = ["solomiya", "taras", "olenka", "marko", "daryna", "lihtaryk"] as const;
+  const feelings = ["calm", "sad", "worried", "angry", "proud", "curious"] as const;
+  for (const who of heroes) {
+    for (const feeling of feelings) {
+      for (const variant of [0, 1, 2]) {
+        const story = composedStory({ who, place: "sky", feeling, lang: "uk", variant });
+        const all = [story.title, ...story.scenes.map((s) => s.text), story.closing]
+          .join(" ")
+          .toLowerCase();
+        for (const word of masculineOnly) expect(all, `${who}/${feeling}: ${word}`).not.toContain(word);
+      }
+    }
+  }
+});
+
 it("never asks a child to hold their breath", () => {
   const all = [composedStory(base), composedStory({ ...base, feeling: "worried", lang: "en" })]
     .flatMap((s) => [s.title, ...s.scenes.map((x) => x.text), s.closing])

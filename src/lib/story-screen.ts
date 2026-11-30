@@ -21,6 +21,17 @@ const RULES: readonly Rule[] = [
   // Harm and death, Ukrainian. Stems rather than whole words, so inflections are covered.
   { label: "harm", pattern: /(?:вбив|убив|забив до смерт|скаліч)/i },
   { label: "harm", pattern: /(?:смерт|помер|мрець|мертв)/i },
+  // Dying: explicit inflections of загинути and загибель. Deliberately not the
+  // bare stem «загин», because «загинається» (bends) is ordinary gentle prose.
+  {
+    label: "harm",
+    pattern:
+      /(?:загинув|загинула|загинули|загинуло|загине|загинуть|загиблий|загиблих|загибель)/i,
+  },
+  {
+    label: "harm",
+    pattern: /(?<![а-яіїєґ])(?:гине|вмер|вмерла|вмерли|погиб)(?![а-яіїєґ])/i,
+  },
   { label: "harm", pattern: /(?:насильств|жорсток|катуван|знущан)/i },
   { label: "self-harm", pattern: /(?:самогуб|самоушкод|заподіяти собі шкод)/i },
   // Medical promises and diagnoses.

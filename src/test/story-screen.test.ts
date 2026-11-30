@@ -27,6 +27,28 @@ it("refuses death and violence in Ukrainian, reporting labels only", () => {
   expect(result.violations.every((label) => label.length < 20)).toBe(true);
 });
 
+it("refuses Ukrainian death words in their inflected forms", () => {
+  for (const text of [
+    "Пташка загинула в холодну ніч.",
+    "Він загинув, рятуючи друзів.",
+    "Вони загинули далеко від дому.",
+    "Казка згадує загибель старого дуба.",
+    "Маленька рибка гине без води.",
+  ]) {
+    expect(screenStory(text).safe, text).toBe(false);
+  }
+});
+
+it("does not block bending, which shares a stem with dying", () => {
+  expect(screenStory("Гілка загинається під теплим вітром, а Соломія її підтримує.").safe).toBe(
+    true,
+  );
+});
+
+it("does not block вмерзнути, which merely starts like вмер", () => {
+  expect(screenStory("Калюжа вмерзла в лід, і діти обережно її обійшли.").safe).toBe(true);
+});
+
 it("refuses a request to keep a secret from parents", () => {
   expect(screenStory("І тільки не кажи батькам, що ми ходили до річки.").safe).toBe(false);
 });

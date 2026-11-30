@@ -104,7 +104,7 @@ KPIs: Lighthouse PWA/a11y ≥ 90 on home [M]; 0 P0 device defects; Search Consol
 |---|---|---|---|---|---|
 | Child play | progress, drawings, feelings choices, settings, cached app pages | device `localStorage` + Cache Storage | nobody off-device | until browser data cleared | V |
 | Caregiver account | email, password hash, auth metadata | Supabase auth (Lovable Cloud) | operator | until in-app deletion | V · [LEGAL] retention/backups |
-| AI usage counters | account id, request kind (`story`/`helper`/`voice`), call count and credits spent, per UTC day and per five-minute window | `ai_usage_daily`, `ai_usage_burst` (deny-all; only the `reserve_ai_credit` definer writes) | operator | daily rows older than 8 days pruned on the next AI request; burst rows older than 1 h; **survive account deletion until `20261130190000` applies** | V |
+| AI usage counters | account id, request kind (`story`/`helper`/`voice`), call count and credits spent, per UTC day and per five-minute window | `ai_usage_daily`, `ai_usage_burst` (deny-all; only the `reserve_ai_credit` definer writes) | operator | daily rows older than 8 days pruned on the next AI request; burst rows older than 1 h; deleted with the account (`20261130190000`, applied 2026-11-30) | V |
 | Sunflower sharing | owner id + coarse stage + timestamps | `shared_sunflowers` (owner RLS); public projection stage-only | other caregivers/public see stage only | until withdrawal/deletion | V |
 | AI story | child's 3 choices (character, place, mood) | Lovable AI gateway → Anthropic | provider per its terms | not stored by app | V · [LEGAL] provider processing terms |
 | AI helper | free text typed by child | sent once to Lovable AI gateway → OpenAI | provider | not stored by app | V · **[LEGAL] highest sensitivity** (child free text may contain personal info) |
@@ -248,9 +248,9 @@ Status values: Not started · In progress · Blocked · Done · Deferred.
 |---|---|---|---|---|---|
 | P0 | A3/B1 Production domain without old brand | F, D | Not started | domain decision | |
 | P0 | C2.1 Controller + contact on privacy page | F | Not started | contact details | |
-| P0 | Apply `20261130190000` delete scope, then restore the wider deletion wording on `/privacy` | D | Blocked | `SUPABASE_DB_PASSWORD` | |
+| P0 | Apply `20261130190000` delete scope, then restore the wider deletion wording on `/privacy` | D | Done | Applied to `pahlmmtskmlrhcuevdyc` on 2026-11-30 through the Supabase integration; wording restored in the same change | |
 | P0 | Clean up the stale `SUPABASE_URL` on Vercel (`vnfroqbkxvomvgtamnpf.supabase.co`). It is **not** the AI fault: `src/lib/supabase-env.ts` prefers the build-time `pahlmmtskmlrhcuevdyc.supabase.co` project the browser signs in to, and only warns about the runtime value, so auth already uses the right database. Removing it stops the diagnostics from pointing at the wrong cause | D | Not started | Vercel env `SUPABASE_URL` | |
-| P0 | Make AI generation work: set `LOVABLE_API_KEY` on the host and apply `20261130180000_ai_cost_credits.sql`. `/health.json` reports the key missing and `reserve_ai_credit` absent, so every story, helper answer and natural voice fails closed | D | Blocked | `LOVABLE_API_KEY`, `SUPABASE_DB_PASSWORD` | |
+| P0 | Set `LOVABLE_API_KEY` on the host. `20261130180000_ai_cost_credits.sql` is now applied (health reports `reserve_ai_credit` true), but without the key every story, helper answer and natural voice still fails closed | D | Blocked | `LOVABLE_API_KEY` | |
 | P0 | C2.2 Legal review of privacy & data flows | L | Not started | counsel engaged | |
 | P0 | C2.3 AI helper scope for children | F, L | Not started | decision | |
 | P0 | C2.7 Distress handling reviewed by psychologist | UR, P | Not started | partner | |

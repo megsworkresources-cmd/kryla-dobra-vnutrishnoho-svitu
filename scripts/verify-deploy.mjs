@@ -2,7 +2,8 @@
 /**
  * Post-deploy check for the production app.
  *
- * Verifies that the live page responds and that every video record under
+ * Verifies that the live page responds, that /privacy still serves every policy
+ * section written in src/routes/privacy.tsx, and that every video record under
  * src/assets/video streams with HTTP 206 and its recorded byte size. When the
  * host exposes a deployment commit marker, it also checks that commit.
  *
@@ -31,6 +32,7 @@ for (const file of [".env.local", ".env"]) {
 
 const DEFAULT_BASE = "https://kryla-dobra-vnutrishnoho-svitu.vercel.app";
 const VIDEO_RECORDS = path.resolve("src/assets/video");
+const POLICY_SOURCE = path.resolve("src/routes/privacy.tsx");
 
 const { values } = parseArgs({
   options: {
@@ -115,6 +117,57 @@ try {
   }
 } catch (error) {
   fail(`page: ${error.message}`);
+}
+
+/**
+ * The section copy the policy page renders, read from the route so the check
+ * follows the text instead of a duplicate list that could drift from it. A
+ * source it cannot parse yields an empty list, which fails the check below.
+ */
+function policySections() {
+  let source;
+  try {
+    source = readFileSync(POLICY_SOURCE, "utf8");
+  } catch {
+    return [];
+  }
+  const decode = (value) => value.replace(/\\"/g, '"').replace(/\\\\/g, "\\");
+  return [...source.matchAll(/\[\s*"((?:[^"\\]|\\.)*)",\s*"((?:[^"\\]|\\.)*)",\s*\]/g)].map(
+    (match) => ({ title: decode(match[1]), body: decode(match[2]) }),
+  );
+}
+
+const policy = policySections();
+const collapse = (value) => value.replace(/\s+/g, " ").trim();
+
+try {
+  const response = await fetch(`${base}/privacy?deploy-check=${Date.now()}`, {
+    headers: { "cache-control": "no-cache" },
+    redirect: "follow",
+  });
+  if (!response.ok) {
+    fail(`privacy page: expected 200, got ${response.status}`);
+  } else {
+    const html = collapse(await response.text());
+    if (!policy.length) {
+      fail(
+        "privacy page: no sections could be read from src/routes/privacy.tsx, so the page cannot be vouched for",
+      );
+    } else {
+      const required = [
+        { label: "the policy heading", text: "Політика конфіденційності" },
+        ...policy.map(({ title, body }) => ({ label: `section “${title}”`, text: body })),
+      ];
+      const missing = required.filter(({ text }) => !html.includes(collapse(text)));
+      if (missing.length) {
+        fail(`privacy page: missing ${missing.map(({ label }) => label).join(", ")}`);
+      } else {
+        pass(`privacy page serves its heading and all ${policy.length} policy sections`);
+      }
+    }
+  }
+} catch (error) {
+  fail(`privacy page: ${error.message}`);
 }
 
 if (!values["skip-commit"]) {

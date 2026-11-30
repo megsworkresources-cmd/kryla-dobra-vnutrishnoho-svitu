@@ -20,17 +20,20 @@ interface Rule {
 const RULES: readonly Rule[] = [
   // Harm and death, Ukrainian. Stems rather than whole words, so inflections are covered.
   { label: "harm", pattern: /(?:вбив|убив|забив до смерт|скаліч)/i },
-  { label: "harm", pattern: /(?:смерт|помер|мрець|мертв)/i },
-  // Dying: explicit inflections of загинути and загибель. Deliberately not the
-  // bare stem «загин», because «загинається» (bends) is ordinary gentle prose.
+  // Death verbs and nouns. «вмира» covers вмирає/вмирають/вмирала/вмирати and
+  // «погиб» covers погибла/погибли/погибнув, so inflections do not need listing.
+  { label: "harm", pattern: /(?:смерт|помер|мрець|мертв|вмира|погиб)/i },
+  // Dying: загинув, загинула, загине, загинуть, загинувши. The stem stops before
+  // «а», so «загинається» (bends) and «загин» as a noun stay allowed.
+  { label: "harm", pattern: /загин(?:у|е|емо|ете|уть)/i },
+  { label: "harm", pattern: /загибл(?:а|ий|і|е|ого|ої|им|их|у|ою)/i },
+  { label: "harm", pattern: /загибел/i },
+  // «гинуть», «гине», «вмерла»: bare forms, with letter boundaries so «вмерзла»
+  // (froze in) is not caught.
   {
     label: "harm",
     pattern:
-      /(?:загинув|загинула|загинули|загинуло|загине|загинуть|загиблий|загиблих|загибель)/i,
-  },
-  {
-    label: "harm",
-    pattern: /(?<![а-яіїєґ])(?:гине|вмер|вмерла|вмерли|погиб)(?![а-яіїєґ])/i,
+      /(?<![а-яіїєґ])(?:гин(?:е|еш|уть|емо|ете|у|ув|ула|ули|ло)|вмер(?:ла|ли|ло)?)(?![а-яіїєґ])/i,
   },
   { label: "harm", pattern: /(?:насильств|жорсток|катуван|знущан)/i },
   { label: "self-harm", pattern: /(?:самогуб|самоушкод|заподіяти собі шкод)/i },

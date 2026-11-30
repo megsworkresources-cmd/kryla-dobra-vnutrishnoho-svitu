@@ -39,6 +39,19 @@ it("refuses Ukrainian death words in their inflected forms", () => {
   }
 });
 
+it("refuses the remaining death forms", () => {
+  for (const text of [
+    "Рибки гинуть без чистої води.",
+    "Старий клен поволі вмирає.",
+    "Дерева вмирають без дощу.",
+    "У казці погибла маленька пташка.",
+    "Вона загибла на світанку, і всі сумували.",
+    "Загиблі квіти вкрили стежку.",
+  ]) {
+    expect(screenStory(text).safe, text).toBe(false);
+  }
+});
+
 it("does not block bending, which shares a stem with dying", () => {
   expect(screenStory("Гілка загинається під теплим вітром, а Соломія її підтримує.").safe).toBe(
     true,

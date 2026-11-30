@@ -8,3 +8,9 @@ export const SITE_URL = (
 ).replace(/\/+$/, "");
 
 export const absoluteUrl = (path: string) => `${SITE_URL}${path === "/" ? "/" : path}`;
+
+/**
+ * Self-referencing canonical for a page. The router pathname is used as-is: it already
+ * excludes the query string, and absoluteUrl keeps it on the published host.
+ */
+export const canonicalHref = (pathname: string) => absoluteUrl(pathname || "/");

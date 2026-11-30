@@ -1,6 +1,6 @@
-# Kryla Dobra Vnutrishnoho Svitu
+# Тихе Місце (Tykhe Mistse)
 
-Implement exactly the screenshot and nothing else
+A free Ukrainian-language storybook world for children aged 5–13: feelings, breathing, stories, drawing and a caregiver-tended sunflower garden.
 
 This project was built with [Lovable](https://lovable.dev).
 

@@ -31,7 +31,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { authTransition, RECOVERY_KEY } from "@/lib/caregiver-session";
 import { safeReturnPath } from "@/lib/caregiver-guard";
 import { stopSpeaking, syncSpeechVolume, unlockSpeech } from "@/lib/speak";
-import { SITE_URL } from "@/content/site-url";
+import { canonicalHref, SITE_URL } from "@/content/site-url";
 
 function NotFoundComponent() {
   const t = useT();
@@ -312,6 +312,12 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      {/*
+        Self-referencing canonical for the page being shown. React hoists the tag into
+        <head> and updates it when `pathname` changes, so no route needs its own entry;
+        absoluteUrl follows VITE_SITE_URL, so choosing the final domain is one build value.
+      */}
+      <link rel="canonical" href={canonicalHref(pathname)} />
       <main>
         <Outlet />
       </main>

@@ -35,7 +35,7 @@ Snapshot first taken 2026-11-17; the privacy, AI, deletion, analytics, third-par
 | Stack | TanStack Start web app; PWA via vite-plugin-pwa (generateSW), registered only from `src/lib/pwa-register.ts`, refused on dev/iframe/preview hosts | V |
 | Manifest | `public/manifest.webmanifest`: name/short_name "Тихе Місце", `lang: uk`, standalone, icons 192/512 + maskable | V |
 | Root head | `<title>` and `apple-mobile-web-app-title` = "Тихе Місце"; `og:type` set; 31 route files define `head()` | V |
-| SEO gaps | No `sitemap.xml`; no `rel=canonical`; no `og:image`/`og:url` anywhere; `robots.txt` allows all crawlers, no Sitemap line | V |
+| SEO gaps | Resolved 2026-11-30: the `/sitemap.xml` route lists every public page, every page carries a self-referencing `rel=canonical`, sharing cards use an absolute `og:image`/`og:url`, and `robots.txt` advertises the sitemap. What remains is pointing them at the final domain through `VITE_SITE_URL` | V |
 | Old brand | `README.md` title "Kryla Dobra Vnutrishnoho Svitu"; `src/lib/mcp/index.ts` MCP server name/title "kryla-dobra-vnutrishnoho-svitu"; published host `kryla-dobra-vnutrishnoho-svitu.lovable.app` | V |
 | False positive | `src/activities/sky.tsx` "крила" = storks' wings in story text — not a brand reference, keep | V |
 | Child data | Progress, drawings, settings in browser `localStorage` (`src/lib/store.ts`) | V |
@@ -256,8 +256,8 @@ Status values: Not started · In progress · Blocked · Done · Deferred.
 | P0 | C2.7 Distress handling reviewed by psychologist | UR, P | Not started | partner | |
 | P0 | B11 Analytics/click-tracking decision | F, L | Done | None — the app ships no analytics or click tracking (2026-11-30) | |
 | P0 | B9 Real-device audio/video check | D | Not started | devices | |
-| P0 | A4/B2–B4 OG image, sitemap, canonical | D | Not started | domain | |
-| P1 | A1/A2 Remove Kryla Dobra from README/MCP | D | Not started | | |
+| P0 | A4/B2–B4 OG image, sitemap, canonical | D | In progress — sitemap, absolute `og:image`/`og:url` and a self-referencing canonical on every page ship as of 2026-11-30; absolute links follow `VITE_SITE_URL`, so the final domain is one build value | domain | |
+| P1 | A1/A2 Remove Kryla Dobra from README/MCP | D | In progress — README renamed to Тихе Місце on 2026-11-30; the MCP server name still waits on a check of clients already connected | check connected MCP clients | |
 | P1 | B6–B8, B10 install, low-bandwidth, offline, a11y | D, UR | Not started | devices | |
 | P1 | D Pilot setup (consent, partners) | F, L, P | Not started | C2.2 | |
 | P1 | F1–F2 Store accounts + wrapper decision | F, D | Not started | budget | |

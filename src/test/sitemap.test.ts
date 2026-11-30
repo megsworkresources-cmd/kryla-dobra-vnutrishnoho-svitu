@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PUBLIC_PATHS, PRIVATE_PATHS, sitemapXml } from "@/content/site";
-import { absoluteUrl, SITE_URL } from "@/content/site-url";
+import { absoluteUrl, canonicalHref, SITE_URL } from "@/content/site-url";
 import { pageHead } from "@/content/journeys";
 
 const robots = readFileSync("public/robots.txt", "utf8");
@@ -37,6 +37,20 @@ describe("sitemap", () => {
   it("is advertised to crawlers and keeps caregiver pages out", () => {
     expect(robots).toContain(`Sitemap: ${SITE_URL}/sitemap.xml`);
     expect(robots).toMatch(/Disallow: \/parents/);
+  });
+});
+
+describe("canonical", () => {
+  it("points every page at its own absolute address on the published host", () => {
+    expect(canonicalHref("/")).toBe(`${SITE_URL}/`);
+    expect(canonicalHref("/world")).toBe(`${SITE_URL}/world`);
+    for (const path of PUBLIC_PATHS) {
+      expect(canonicalHref(path)).toBe(absoluteUrl(path));
+    }
+  });
+
+  it("stays self-referencing on a page deeper than the sitemap", () => {
+    expect(canonicalHref("/story/olive")).toBe(`${SITE_URL}/story/olive`);
   });
 });
 

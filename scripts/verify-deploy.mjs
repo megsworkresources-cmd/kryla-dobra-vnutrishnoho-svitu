@@ -194,21 +194,17 @@ if (values["skip-health"]) {
       if (database.reachable !== true) {
         problems.push("the app cannot reach its database");
       }
-      const split = database.sameProject === false;
-      if (split) {
-        problems.push(
-          `the server is using ${database.project} but the browser bundle was built with ${database.clientProject} — set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in the host environment (Vercel → Settings → Environment Variables) to the browser's project, then redeploy; applying migrations cannot fix a split backend`,
+      // supabase-env.ts uses the project this build was created against, so a
+      // different runtime SUPABASE_URL is ignored rather than breaking auth.
+      if (database.runtimeOverride === true) {
+        console.log(
+          `• health endpoint: the host's SUPABASE_URL (${database.runtimeProject}) is ignored; this build uses ${database.project}`,
         );
       }
       const functions = database.functions ?? {};
-      // These results describe whichever project the server probed. On a split
-      // backend they say nothing about the database users actually write to, so
-      // telling the reader to apply migrations there would be misleading.
-      if (!split) {
-        for (const name of ["reserve_ai_credit", "delete_my_account"]) {
-          if (functions[name] !== true) {
-            problems.push(`database function ${name} is missing (apply supabase/migrations)`);
-          }
+      for (const name of ["reserve_ai_credit", "delete_my_account"]) {
+        if (functions[name] !== true) {
+          problems.push(`database function ${name} is missing (apply supabase/migrations)`);
         }
       }
       if (problems.length) {

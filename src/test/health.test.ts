@@ -5,7 +5,6 @@ const env = {
   supabaseUrl: "https://example.supabase.co",
   supabaseKey: "publishable-key",
   providerKey: "provider-key",
-  clientUrl: "https://example.supabase.co",
 };
 
 /** PostgREST answers 404 only when the function cannot be resolved. */
@@ -59,21 +58,23 @@ describe("readiness report", () => {
     expect(report.database.reachable).toBe(false);
   });
 
-  it("is not ready when the server and the browser use different projects", async () => {
+  it("stays ready when the host's runtime URL is stale, and reports the override", async () => {
     const report = await healthReport(
-      { ...env, supabaseUrl: "https://server-project.supabase.co" },
+      { ...env, runtimeUrl: "https://stale-project.supabase.co" },
       answer(401),
     );
-    expect(report.ok).toBe(false);
-    expect(report.database.project).toBe("server-project.supabase.co");
-    expect(report.database.clientProject).toBe("example.supabase.co");
-    expect(report.database.sameProject).toBe(false);
+    expect(report.ok).toBe(true);
+    expect(report.database.project).toBe("example.supabase.co");
+    expect(report.database.runtimeProject).toBe("stale-project.supabase.co");
+    expect(report.database.runtimeOverride).toBe(true);
   });
 
-  it("does not call an unknown browser project a mismatch", async () => {
-    const report = await healthReport({ ...env, clientUrl: undefined }, answer(401));
-    expect(report.database.sameProject).toBeNull();
-    expect(report.ok).toBe(true);
+  it("reports no override when the runtime URL matches the built project", async () => {
+    const report = await healthReport(
+      { ...env, runtimeUrl: "https://example.supabase.co" },
+      answer(401),
+    );
+    expect(report.database.runtimeOverride).toBe(false);
   });
 
   it("resolves each function by its argument names, not by a guessed path", async () => {
@@ -90,7 +91,7 @@ describe("readiness report", () => {
     const report = await healthReport(env, answer(401));
     const serialised = JSON.stringify(report);
     expect(report.database.project).toBe("example.supabase.co");
-    expect(report.database.sameProject).toBe(true);
+    expect(report.database.runtimeOverride).toBe(false);
     expect(serialised).not.toContain("publishable-key");
     expect(serialised).not.toContain("provider-key");
   });

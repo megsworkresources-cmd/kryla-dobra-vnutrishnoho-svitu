@@ -12,6 +12,7 @@
  * may not execute answers 401/403. No argument reaches a real call, and the
  * functions are definer functions whose rejection happens before any write.
  */
+import { supabaseProjectUrl, supabasePublishableKey } from "./supabase-env";
 
 export interface HealthReport {
   ok: boolean;
@@ -19,12 +20,12 @@ export interface HealthReport {
   ai: { providerKey: boolean };
   database: {
     reachable: boolean;
-    /** Hostname of the project the server probed (the runtime env values). */
+    /** Hostname the app's server actually uses, resolved the same way auth resolves it. */
     project: string | null;
-    /** Hostname baked into the browser bundle (the build-time VITE value). */
-    clientProject: string | null;
-    /** null when either side is unknown, so an unconfigured probe is not called a mismatch. */
-    sameProject: boolean | null;
+    /** Hostname of a stale runtime SUPABASE_URL, when one is set. */
+    runtimeProject: string | null;
+    /** True when the host's SUPABASE_URL differs from the project this build uses. */
+    runtimeOverride: boolean;
     functions: Record<string, boolean>;
   };
 }
@@ -47,19 +48,19 @@ interface HealthEnv {
   supabaseUrl?: string | undefined;
   supabaseKey?: string | undefined;
   providerKey?: string | undefined;
-  /** The URL the browser bundle was built with; compared with the probed one. */
-  clientUrl?: string | undefined;
+  /** A runtime SUPABASE_URL, reported only to explain why it is being ignored. */
+  runtimeUrl?: string | undefined;
 }
 
 function readEnv(): HealthEnv {
   const env = typeof process === "undefined" ? {} : process.env;
   return {
-    // The server's own pair, which is what server auth and RPC calls use at runtime.
-    supabaseUrl: env["SUPABASE_URL"] || env["VITE_SUPABASE_URL"],
-    supabaseKey: env["SUPABASE_PUBLISHABLE_KEY"] || env["VITE_SUPABASE_PUBLISHABLE_KEY"],
+    // Exactly what server auth and the user-scoped client resolve to: the
+    // build-time project first, runtime variables only as a fallback.
+    supabaseUrl: supabaseProjectUrl(),
+    supabaseKey: supabasePublishableKey(),
     providerKey: env["LOVABLE_API_KEY"],
-    // Vite inlines this into both bundles, so it is what the browser actually got.
-    clientUrl: import.meta.env?.["VITE_SUPABASE_URL"] || env["VITE_SUPABASE_URL"],
+    runtimeUrl: env["SUPABASE_URL"],
   };
 }
 
@@ -123,15 +124,14 @@ export async function healthReport(
     }
   };
   const project = host(env.supabaseUrl);
-  const clientProject = host(env.clientUrl);
-  const sameProject = project && clientProject ? project === clientProject : null;
+  const runtimeProject = host(env.runtimeUrl);
+  const runtimeOverride = Boolean(project && runtimeProject && project !== runtimeProject);
   return {
-    // A split backend is not ready even when the project the server happens to
-    // probe has everything: the browser's session, garden and reports live in
-    // the other one, so server-side auth and limits cannot see them.
-    ok: reachable && allFunctions && providerKey && sameProject !== false,
+    // A stale runtime URL is not a failure: supabase-env.ts already prefers the
+    // project this build was created against, which is the one the browser uses.
+    ok: reachable && allFunctions && providerKey,
     checkedAt: new Date().toISOString(),
     ai: { providerKey },
-    database: { reachable, project, clientProject, sameProject, functions },
+    database: { reachable, project, runtimeProject, runtimeOverride, functions },
   };
 }

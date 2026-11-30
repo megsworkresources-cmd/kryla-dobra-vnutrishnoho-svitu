@@ -3,7 +3,8 @@
  * Post-deploy check for the production app.
  *
  * Verifies that the live page responds, that /privacy still serves every policy
- * section written in src/routes/privacy.tsx, and that every video record under
+ * section written in src/routes/privacy.tsx, that /health.json reports the model
+ * key and required database functions as present, and that every video record under
  * src/assets/video streams with HTTP 206 and its recorded byte size. When the
  * host exposes a deployment commit marker, it also checks that commit.
  *
@@ -40,6 +41,7 @@ const { values } = parseArgs({
     expect: { type: "string" },
     "skip-commit": { type: "boolean", default: false },
     "skip-auth": { type: "boolean", default: false },
+    "skip-health": { type: "boolean", default: false },
     help: { type: "boolean", short: "h", default: false },
   },
 });
@@ -51,6 +53,8 @@ if (values.help) {
   --expect <sha>  Commit the deployment must contain (requires a commit marker)
   --skip-commit   Only check the page and video responses (local previews)
   --skip-auth     Skip the Supabase Auth redirect checks
+  --skip-health   Skip the /health.json readiness check (local previews
+                  without server secrets)
   -h, --help      Show this help`);
   process.exit(0);
 }
@@ -168,6 +172,42 @@ try {
   }
 } catch (error) {
   fail(`privacy page: ${error.message}`);
+}
+
+if (values["skip-health"]) {
+  console.log("• health endpoint: skipped by --skip-health");
+} else {
+  try {
+    const response = await fetch(`${base}/health.json?deploy-check=${Date.now()}`, {
+      headers: { "cache-control": "no-cache" },
+      redirect: "follow",
+    });
+    if (!response.ok) {
+      fail(`health endpoint: expected 200, got ${response.status}`);
+    } else {
+      const report = await response.json();
+      const problems = [];
+      if (report?.ai?.providerKey !== true) {
+        problems.push("LOVABLE_API_KEY is not set on the host");
+      }
+      if (report?.database?.reachable !== true) {
+        problems.push("the app cannot reach its database");
+      }
+      const functions = report?.database?.functions ?? {};
+      for (const name of ["reserve_ai_credit", "delete_my_account"]) {
+        if (functions[name] !== true) {
+          problems.push(`database function ${name} is missing (apply supabase/migrations)`);
+        }
+      }
+      if (problems.length) {
+        fail(`health endpoint reports the app is not ready: ${problems.join("; ")}`);
+      } else {
+        pass("health endpoint reports the model key and required database functions present");
+      }
+    }
+  } catch (error) {
+    fail(`health endpoint: ${error.message}`);
+  }
 }
 
 if (!values["skip-commit"]) {

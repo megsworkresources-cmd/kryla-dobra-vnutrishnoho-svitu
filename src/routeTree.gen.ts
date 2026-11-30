@@ -20,6 +20,7 @@ import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as FriendsRouteImport } from './routes/friends'
 import { Route as GamesRouteImport } from './routes/games'
 import { Route as GardenRouteImport } from './routes/garden'
+import { Route as HealthDotjsonRouteImport } from './routes/health[.]json'
 import { Route as HelperRouteImport } from './routes/helper'
 import { Route as IslandRouteImport } from './routes/island'
 import { Route as MazeRouteImport } from './routes/maze'
@@ -111,6 +112,11 @@ const GamesRoute = GamesRouteImport.update({
 const GardenRoute = GardenRouteImport.update({
   id: '/garden',
   path: '/garden',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HealthDotjsonRoute = HealthDotjsonRouteImport.update({
+  id: '/health.json',
+  path: '/health.json',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HelperRoute = HelperRouteImport.update({
@@ -316,6 +322,7 @@ export interface FileRoutesByFullPath {
   '/friends': typeof FriendsRoute
   '/games': typeof GamesRoute
   '/garden': typeof GardenRoute
+  '/health.json': typeof HealthDotjsonRoute
   '/helper': typeof HelperRoute
   '/island': typeof IslandRoute
   '/maze': typeof MazeRoute
@@ -366,6 +373,7 @@ export interface FileRoutesByTo {
   '/friends': typeof FriendsRoute
   '/games': typeof GamesRoute
   '/garden': typeof GardenRoute
+  '/health.json': typeof HealthDotjsonRoute
   '/helper': typeof HelperRoute
   '/island': typeof IslandRoute
   '/maze': typeof MazeRoute
@@ -418,6 +426,7 @@ export interface FileRoutesById {
   '/friends': typeof FriendsRoute
   '/games': typeof GamesRoute
   '/garden': typeof GardenRoute
+  '/health.json': typeof HealthDotjsonRoute
   '/helper': typeof HelperRoute
   '/island': typeof IslandRoute
   '/maze': typeof MazeRoute
@@ -470,6 +479,7 @@ export interface FileRouteTypes {
     | '/friends'
     | '/games'
     | '/garden'
+    | '/health.json'
     | '/helper'
     | '/island'
     | '/maze'
@@ -520,6 +530,7 @@ export interface FileRouteTypes {
     | '/friends'
     | '/games'
     | '/garden'
+    | '/health.json'
     | '/helper'
     | '/island'
     | '/maze'
@@ -571,6 +582,7 @@ export interface FileRouteTypes {
     | '/friends'
     | '/games'
     | '/garden'
+    | '/health.json'
     | '/helper'
     | '/island'
     | '/maze'
@@ -623,6 +635,7 @@ export interface RootRouteChildren {
   FriendsRoute: typeof FriendsRoute
   GamesRoute: typeof GamesRoute
   GardenRoute: typeof GardenRoute
+  HealthDotjsonRoute: typeof HealthDotjsonRoute
   HelperRoute: typeof HelperRoute
   IslandRoute: typeof IslandRoute
   MazeRoute: typeof MazeRoute
@@ -738,6 +751,13 @@ declare module '@tanstack/react-router' {
       path: '/garden'
       fullPath: '/garden'
       preLoaderRoute: typeof GardenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/health.json': {
+      id: '/health.json'
+      path: '/health.json'
+      fullPath: '/health.json'
+      preLoaderRoute: typeof HealthDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/helper': {
@@ -1035,6 +1055,7 @@ const rootRouteChildren: RootRouteChildren = {
   FriendsRoute: FriendsRoute,
   GamesRoute: GamesRoute,
   GardenRoute: GardenRoute,
+  HealthDotjsonRoute: HealthDotjsonRoute,
   HelperRoute: HelperRoute,
   IslandRoute: IslandRoute,
   MazeRoute: MazeRoute,

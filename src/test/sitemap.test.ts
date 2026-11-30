@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PUBLIC_PATHS, PRIVATE_PATHS, robotsTxt, sitemapXml } from "@/content/site";
 import { absoluteUrl, canonicalHref, SITE_URL } from "@/content/site-url";
@@ -38,6 +39,12 @@ describe("sitemap", () => {
       expect(robots).toContain(`Disallow: ${path}`);
     }
     expect(robots).toMatch(/^User-agent: \*\nAllow: \/\n/);
+  });
+
+  it("is served by the app, never a static file that hardcodes its own host", () => {
+    // A public/robots.txt is served instead of the route, so its Sitemap line would
+    // stop following SITE_URL without any other test noticing.
+    expect(existsSync("public/robots.txt")).toBe(false);
   });
 });
 

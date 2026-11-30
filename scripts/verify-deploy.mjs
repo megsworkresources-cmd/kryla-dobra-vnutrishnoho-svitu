@@ -4,7 +4,8 @@
  *
  * Verifies that the live page responds, that /privacy still serves every policy
  * section written in src/routes/privacy.tsx, that each page names itself canonical,
- * that /sitemap.xml still lists the public pages, that /health.json reports the model
+ * that /sitemap.xml still lists the public pages on the host /robots.txt advertises,
+ * that /health.json reports the model
  * key and required database functions as present, and that every video record under
  * src/assets/video streams with HTTP 206 and its recorded byte size. When the
  * host exposes a deployment commit marker, it also checks that commit.
@@ -243,6 +244,8 @@ const grownUpPaths = privatePaths();
 if (!grownUpPaths.length) {
   fail("sitemap: could not read PRIVATE_PATHS from src/content/site.ts to rule them out");
 }
+// Remembered from the sitemap so robots.txt has to advertise the same host.
+let sitemapOrigin = null;
 try {
   const response = await fetch(`${base}/sitemap.xml?deploy-check=${Date.now()}`, {
     headers: { "cache-control": "no-cache" },
@@ -284,11 +287,61 @@ try {
     } else if (locs.length < 20) {
       fail(`sitemap: lists only ${locs.length} pages, expected at least 20`);
     } else {
+      sitemapOrigin = origins[0];
       pass(`sitemap: ${locs.length} absolute public pages for ${origins[0]}`);
     }
   }
 } catch (error) {
   fail(`sitemap: ${error.message}`);
+}
+
+/**
+ * robots.txt is generated from the same SITE_URL, so its Sitemap line must name the
+ * host the sitemap is actually served from. A static public/robots.txt could shadow
+ * the route and drift to another host without any visible symptom.
+ */
+try {
+  const response = await fetch(`${base}/robots.txt?deploy-check=${Date.now()}`, {
+    headers: { "cache-control": "no-cache" },
+    redirect: "follow",
+  });
+  if (!response.ok) {
+    fail(`robots.txt: expected 200, got ${response.status}`);
+  } else {
+    const type = response.headers.get("content-type") ?? "";
+    const text = await response.text();
+    const line = text.match(/^Sitemap:\s*(\S+)\s*$/m)?.[1] ?? "";
+    let sitemapUrl = null;
+    try {
+      sitemapUrl = new URL(line);
+    } catch {
+      sitemapUrl = null;
+    }
+    const missing = grownUpPaths.filter(
+      (p) => !new RegExp(`^Disallow: ${p}$`, "m").test(text),
+    );
+    if (!/^text\/plain/.test(type)) {
+      fail(`robots.txt: content-type is ${type || "(missing)"}, expected text/plain`);
+    } else if (!sitemapUrl) {
+      fail(`robots.txt: Sitemap line ${line || "(missing)"} is not an absolute URL`);
+    } else if (sitemapUrl.pathname !== "/sitemap.xml") {
+      fail(`robots.txt: Sitemap points at ${sitemapUrl.pathname}, expected /sitemap.xml`);
+    } else if (sitemapOrigin && sitemapUrl.origin !== sitemapOrigin) {
+      fail(
+        `robots.txt: Sitemap points at ${sitemapUrl.origin}, but the sitemap is served for ${sitemapOrigin}`,
+      );
+    } else if (!sitemapOrigin && !knownOrigins.has(sitemapUrl.origin)) {
+      fail(
+        `robots.txt: Sitemap points at ${sitemapUrl.origin}, expected ${[...knownOrigins].join(" or ")}`,
+      );
+    } else if (missing.length) {
+      fail(`robots.txt: does not disallow ${missing.join(", ")}`);
+    } else {
+      pass(`robots.txt: advertises ${sitemapUrl.href} and keeps grown-up pages out`);
+    }
+  }
+} catch (error) {
+  fail(`robots.txt: ${error.message}`);
 }
 
 if (values["skip-health"]) {

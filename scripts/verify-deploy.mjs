@@ -186,23 +186,37 @@ if (values["skip-health"]) {
       fail(`health endpoint: expected 200, got ${response.status}`);
     } else {
       const report = await response.json();
+      const database = report?.database ?? {};
       const problems = [];
       if (report?.ai?.providerKey !== true) {
         problems.push("LOVABLE_API_KEY is not set on the host");
       }
-      if (report?.database?.reachable !== true) {
+      if (database.reachable !== true) {
         problems.push("the app cannot reach its database");
       }
-      const functions = report?.database?.functions ?? {};
-      for (const name of ["reserve_ai_credit", "delete_my_account"]) {
-        if (functions[name] !== true) {
-          problems.push(`database function ${name} is missing (apply supabase/migrations)`);
+      const split = database.sameProject === false;
+      if (split) {
+        problems.push(
+          `the server is using ${database.project} but the browser bundle was built with ${database.clientProject} — set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in the host environment (Vercel → Settings → Environment Variables) to the browser's project, then redeploy; applying migrations cannot fix a split backend`,
+        );
+      }
+      const functions = database.functions ?? {};
+      // These results describe whichever project the server probed. On a split
+      // backend they say nothing about the database users actually write to, so
+      // telling the reader to apply migrations there would be misleading.
+      if (!split) {
+        for (const name of ["reserve_ai_credit", "delete_my_account"]) {
+          if (functions[name] !== true) {
+            problems.push(`database function ${name} is missing (apply supabase/migrations)`);
+          }
         }
       }
       if (problems.length) {
         fail(`health endpoint reports the app is not ready: ${problems.join("; ")}`);
       } else {
-        pass("health endpoint reports the model key and required database functions present");
+        pass(
+          `health endpoint reports the model key and required database functions present on ${database.project ?? "the configured project"}`,
+        );
       }
     }
   } catch (error) {

@@ -19,8 +19,12 @@ export interface HealthReport {
   ai: { providerKey: boolean };
   database: {
     reachable: boolean;
-    /** Hostname of the project the server probed; already public in the client bundle. */
+    /** Hostname of the project the server probed (the runtime env values). */
     project: string | null;
+    /** Hostname baked into the browser bundle (the build-time VITE value). */
+    clientProject: string | null;
+    /** null when either side is unknown, so an unconfigured probe is not called a mismatch. */
+    sameProject: boolean | null;
     functions: Record<string, boolean>;
   };
 }
@@ -43,17 +47,19 @@ interface HealthEnv {
   supabaseUrl?: string | undefined;
   supabaseKey?: string | undefined;
   providerKey?: string | undefined;
+  /** The URL the browser bundle was built with; compared with the probed one. */
+  clientUrl?: string | undefined;
 }
 
 function readEnv(): HealthEnv {
   const env = typeof process === "undefined" ? {} : process.env;
-  // The VITE_ names are what the browser client is built with; probe the same
-  // project it uses, so a stale server-only override cannot report a different
-  // database than the one the app actually reads.
   return {
-    supabaseUrl: env["VITE_SUPABASE_URL"] || env["SUPABASE_URL"],
-    supabaseKey: env["VITE_SUPABASE_PUBLISHABLE_KEY"] || env["SUPABASE_PUBLISHABLE_KEY"],
+    // The server's own pair, which is what server auth and RPC calls use at runtime.
+    supabaseUrl: env["SUPABASE_URL"] || env["VITE_SUPABASE_URL"],
+    supabaseKey: env["SUPABASE_PUBLISHABLE_KEY"] || env["VITE_SUPABASE_PUBLISHABLE_KEY"],
     providerKey: env["LOVABLE_API_KEY"],
+    // Vite inlines this into both bundles, so it is what the browser actually got.
+    clientUrl: import.meta.env?.["VITE_SUPABASE_URL"] || env["VITE_SUPABASE_URL"],
   };
 }
 
@@ -109,17 +115,23 @@ export async function healthReport(
 
   const providerKey = Boolean(env.providerKey);
   const allFunctions = Object.values(functions).every(Boolean);
-  const project = (() => {
+  const host = (value: string | undefined): string | null => {
     try {
-      return env.supabaseUrl ? new URL(env.supabaseUrl).hostname : null;
+      return value ? new URL(value).hostname : null;
     } catch {
       return null;
     }
-  })();
+  };
+  const project = host(env.supabaseUrl);
+  const clientProject = host(env.clientUrl);
+  const sameProject = project && clientProject ? project === clientProject : null;
   return {
-    ok: reachable && allFunctions && providerKey,
+    // A split backend is not ready even when the project the server happens to
+    // probe has everything: the browser's session, garden and reports live in
+    // the other one, so server-side auth and limits cannot see them.
+    ok: reachable && allFunctions && providerKey && sameProject !== false,
     checkedAt: new Date().toISOString(),
     ai: { providerKey },
-    database: { reachable, project, functions },
+    database: { reachable, project, clientProject, sameProject, functions },
   };
 }

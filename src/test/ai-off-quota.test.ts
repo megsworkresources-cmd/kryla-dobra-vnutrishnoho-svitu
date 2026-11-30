@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { reserveAiCall } = vi.hoisted(() => ({ reserveAiCall: vi.fn() }));
 vi.mock("@/lib/ai-quota.server", () => ({ reserveAiCall }));
@@ -62,4 +62,52 @@ it("falls back to device speech without charging quota", async () => {
   });
   expect(result).toEqual({ ok: false, error: "config" });
   expect(reserveAiCall).not.toHaveBeenCalled();
+});
+
+/**
+ * Positive control: with a key present the limiter is reached exactly once.
+ * The mock refuses the request, so no model call happens, but this proves the
+ * zero-call assertions above measure the key check rather than a handler that
+ * never gets as far as the limiter at all.
+ */
+describe("positive control: a configured key reaches the limiter", () => {
+  beforeEach(() => {
+    vi.stubEnv("LOVABLE_API_KEY", "test-key");
+    reserveAiCall.mockResolvedValue({ allowed: false, reason: "burst", userUsed: 0, globalUsed: 0 });
+  });
+
+  it("story asks the limiter once before refusing", async () => {
+    const result = await makeStoryHandler({
+      data: { who: "solomiya", place: "sky", feeling: "calm", age: "8-10", lang: "uk" },
+      context,
+    });
+    expect(reserveAiCall).toHaveBeenCalledTimes(1);
+    expect(reserveAiCall).toHaveBeenCalledWith(context.supabase, "story");
+    expect(result).toMatchObject({ ok: false, error: "busy" });
+  });
+
+  it("helper asks the limiter once before falling back", async () => {
+    const result = await askHelperHandler({
+      data: { text: "мені сумно", age: "8-10", lang: "uk" },
+      context,
+    });
+    expect(reserveAiCall).toHaveBeenCalledTimes(1);
+    expect(reserveAiCall).toHaveBeenCalledWith(context.supabase, "helper");
+    expect(result.ok).toBe(true);
+  });
+
+  it("voice asks the limiter once before falling back", async () => {
+    const result = await speakNaturalHandler({
+      data: {
+        text: "Привіт! Я Соломія. Так звучить мій голос.",
+        voice: "Leda",
+        lang: "uk",
+        style: "narrator",
+      },
+      context,
+    });
+    expect(reserveAiCall).toHaveBeenCalledTimes(1);
+    expect(reserveAiCall).toHaveBeenCalledWith(context.supabase, "voice");
+    expect(result).toEqual({ ok: false, error: "busy" });
+  });
 });

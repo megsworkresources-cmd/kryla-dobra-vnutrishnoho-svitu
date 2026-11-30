@@ -18,6 +18,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 vi.mock("@/lib/suggest.functions", () => ({ askHelper: vi.fn() }));
 vi.mock("@/lib/audio", () => ({ sfx: vi.fn() }));
 vi.mock("@/components/Character", () => ({ CharacterSay: () => null }));
+vi.mock("@/components/StoryPreview", () => ({ StoryPreview: () => null }));
 vi.mock("@/components/Scene", () => ({
   Scene: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   Btn: ({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
@@ -43,12 +44,13 @@ it("shows a useful validation error instead of sending a one-character request",
   expect(askHelper).not.toHaveBeenCalled();
 });
 
-it("clears loading and restores the form after a rejected request", async () => {
+it("answers from the app instead of dead-ending when the request fails", async () => {
   vi.mocked(askHelper).mockRejectedValue(new Error("offline"));
   render(<Helper />);
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "мені сумно" } });
   fireEvent.click(screen.getByRole("button", { name: "Підказати вправу" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("тимчасово недоступні");
+  expect(await screen.findByText(/Підібрано в застосунку/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Розказати ще раз" }));
   expect(screen.getByRole("button", { name: "Підказати вправу" })).toBeEnabled();
 });
 
@@ -68,16 +70,37 @@ it("disables quick choices while one request is in flight", async () => {
   fireEvent.click(other);
   expect(askHelper).toHaveBeenCalledTimes(1);
   rejectRequest(new Error("offline"));
-  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(await screen.findByText(/Підібрано в застосунку/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Розказати ще раз" }));
   expect(screen.getByRole("button", { name: "мені страшно" })).toBeEnabled();
 });
 
-it("asks for a grown-up to sign in instead of calling the AI when signed out", async () => {
+it("answers locally while signed out instead of asking a child to sign in", async () => {
   (globalThis as { __noSession?: boolean }).__noSession = true;
   render(<Helper />);
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "мені сумно" } });
   fireEvent.click(screen.getByRole("button", { name: "Підказати вправу" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("Попроси дорослого увійти");
+  expect(await screen.findByText(/Підібрано в застосунку/)).toBeVisible();
   expect(askHelper).not.toHaveBeenCalled();
   (globalThis as { __noSession?: boolean }).__noSession = false;
+});
+
+it("uses the server answer when the helper is available", async () => {
+  vi.mocked(askHelper).mockResolvedValue({
+    ok: true,
+    suggestion: {
+      activity: "sky-rain",
+      guide: "solomiya",
+      mood: "listen",
+      feeling: "сум",
+      reply: "Модель відповіла тепло.",
+      why: "Тому що так.",
+    },
+  });
+  render(<Helper />);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "мені сумно" } });
+  fireEvent.click(screen.getByRole("button", { name: "Підказати вправу" }));
+  expect(await screen.findByText(/Чому це може допомогти/)).toBeVisible();
+  expect(screen.getByText(/Тому що так\./)).toBeVisible();
+  expect(screen.queryByText(/Підібрано в застосунку/)).toBeNull();
 });

@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { localSuggestion } from "@/content/helper-fallback.i18n";
+import { hasAiProviderKey } from "./ai-key.server";
 
 export const askHelper = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -12,16 +14,20 @@ export const askHelper = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data, context }) => {
+    // No key, no model call, no quota charge: answer from the app's own catalogue.
+    if (!hasAiProviderKey())
+      return { ok: true as const, suggestion: localSuggestion(data.text, data.lang) };
     const { reserveAiCall } = await import("./ai-quota.server");
     if (!(await reserveAiCall(context.supabase, "helper")).allowed)
-      return { ok: false as const, error: "busy" };
-    const { suggestActivity, SuggestError } = await import("./suggest.server");
+      return { ok: true as const, suggestion: localSuggestion(data.text, data.lang) };
+    const { suggestActivity } = await import("./suggest.server");
     try {
       return {
         ok: true as const,
         suggestion: await suggestActivity(data.text, data.age, data.lang),
       };
-    } catch (e) {
-      return { ok: false as const, error: e instanceof SuggestError ? e.message : "fail" };
+    } catch {
+      // A model outage must not leave a child without an answer.
+      return { ok: true as const, suggestion: localSuggestion(data.text, data.lang) };
     }
   });

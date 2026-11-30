@@ -12,7 +12,14 @@ import {
   unlockAudio,
   useMusicStatus,
 } from "@/lib/audio";
-import { speak, stopSpeaking, voices, useSpeechState } from "@/lib/speak";
+import {
+  hasUkrainianVoice,
+  speak,
+  stopSpeaking,
+  useNaturalVoiceDown,
+  useSpeechState,
+  voices,
+} from "@/lib/speak";
 import { useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/settings")({
@@ -77,6 +84,7 @@ const NARRATORS = [
 
 function Settings() {
   const speechState = useSpeechState();
+  const naturalDown = useNaturalVoiceDown();
   const t = useT();
   const s = useStore((x) => x);
   const musicStatus = useMusicStatus();
@@ -269,11 +277,29 @@ function Settings() {
               ))}
             </div>
           </fieldset>
+          {s.voiceEngine === "natural" && naturalDown && (
+            <div className="rounded-2xl bg-secondary px-4 py-3" role="status">
+              <p className="font-bold">{t("Живі голоси зараз недоступні")}</p>
+              <p className="text-sm text-muted-foreground">
+                {t("Персонажі звучать голосом пристрою, поки живі голоси не повернуться.")}
+              </p>
+              <Btn variant="soft" className="mt-2" onClick={() => set("voiceEngine", "device")}>
+                {t("Перемкнути на голос пристрою")}
+              </Btn>
+            </div>
+          )}
+          {s.voiceEngine === "natural" && !hasUkrainianVoice() && (
+            <p className="rounded-2xl bg-secondary px-4 py-3 text-sm text-muted-foreground">
+              {t(
+                "На цьому пристрої немає українського голосу. Якщо живі голоси недоступні, українські слова можуть звучати неправильно — додайте український голос у налаштуваннях телефона.",
+              )}
+            </p>
+          )}
           {s.voiceEngine === "natural" ? (
             <div className="rounded-2xl bg-secondary px-4 py-3">
               <p className="font-bold">{t("Голос оповідача")}</p>
               <p className="text-sm text-muted-foreground">
-                {t("Кожен персонаж має свій власний голос. Тут обери голос для казок і підказок.")}
+                {t("Кожен персонаж має свій власний голос. Тут обери голос для підказок персонажів.")}
               </p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {NARRATORS.map(([v, l]) => (

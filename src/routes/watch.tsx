@@ -79,7 +79,7 @@ function Watch() {
             <span>
               <span className="block font-display text-xl">{t("Казка для мене")}</span>
               <span className="block text-sm font-normal text-muted-foreground">
-                {t("Обери героя, місце й настрій — Claude створить нову історію.")}
+                {t("Обери героя, місце й настрій — і казка складеться для тебе.")}
               </span>
             </span>
             <Glyph name="sparkle" className="h-9 w-9" />

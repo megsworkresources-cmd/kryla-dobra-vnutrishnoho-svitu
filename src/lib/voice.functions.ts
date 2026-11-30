@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { hasAiProviderKey } from "./ai-key.server";
 
 export const NATURAL_VOICES = [
   "Leda",
@@ -28,6 +29,8 @@ export const speakNatural = createServerFn({ method: "POST" })
     // Only app-written lines may be voiced; anything else falls back to device speech,
     // and a rejected line never spends the account's AI quota.
     if (!isAppLine(data.text)) return { ok: false as const, error: "not_allowed" };
+    // No key means no synthesis: answer immediately and leave the quota untouched.
+    if (!hasAiProviderKey()) return { ok: false as const, error: "config" };
     const { reserveAiCall } = await import("./ai-quota.server");
     if (!(await reserveAiCall(context.supabase, "voice")).allowed)
       return { ok: false as const, error: "busy" };

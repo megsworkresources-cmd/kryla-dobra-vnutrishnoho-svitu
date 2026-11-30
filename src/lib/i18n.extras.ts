@@ -463,6 +463,80 @@ export const EXTRAS: Record<string, string> = {
     "Then they leaned shoulder to shoulder and closed their eyes.",
   "Світлячки світили тихо. Долина засинала.":
     "The fireflies glowed softly. The valley was falling asleep.",
+
+  /* AI-off copy and the expanded app-written story */
+  "Обери друга, місце й настрій — і казка складеться саме для тебе.":
+    "Choose a friend, a place and a mood — and a story will take shape just for you.",
+  "Коли казкар доступний, до Claude надсилаються лише твій вік, мова й три вибори вище. Без імені, власних слів і збереження казки. Інакше казка складається на пристрої.":
+    "When the storyteller is available, only your age, language and the three choices above are sent to Claude. No name, no words of your own, and the story is not stored. Otherwise the story is made on the device.",
+  "Казка складається…": "The story is taking shape…",
+  "Казкар зараз відпочиває, тому цю казку складено тут, у застосунку. Готові казки чекають у Нічному небі.":
+    "The storyteller is resting, so this story was made here in the app. Ready-made stories are waiting in the Night Sky.",
+  "Казкар зараз відпочиває. Цю казку складено в застосунку, а готові казки чекають у Нічному небі.":
+    "The storyteller is resting. This story was made in the app, and ready-made stories are waiting in the Night Sky.",
+  "Обери героя, місце й настрій — і казка складеться для тебе.":
+    "Choose a hero, a place and a mood — and a story will take shape for you.",
+  "Коли помічник доступний, твої слова надсилаються один раз, щоб підібрати вправу. Застосунок не зберігає твій текст. Інакше підказку підбирає сам застосунок, і слова нікуди не надсилаються.":
+    "When the helper is available, your words are sent once to choose an exercise. The app does not keep your text. Otherwise the app chooses the suggestion itself and your words go nowhere.",
+  "Підібрано в застосунку — без надсилання слів.":
+    "Chosen in the app — no words sent.",
+  "Живі голоси зараз недоступні": "Natural voices are unavailable right now",
+  "Персонажі звучать голосом пристрою, поки живі голоси не повернуться.":
+    "Characters speak in the device voice until natural voices return.",
+  "Перемкнути на голос пристрою": "Switch to the device voice",
+  "На цьому пристрої немає українського голосу. Якщо живі голоси недоступні, українські слова можуть звучати неправильно — додайте український голос у налаштуваннях телефона.":
+    "This device has no Ukrainian voice. If natural voices are unavailable, Ukrainian words may sound wrong — add a Ukrainian voice in your phone settings.",
+  "Кожен персонаж має свій власний голос. Тут обери голос для підказок персонажів.":
+    "Every character has their own voice. Choose the voice for character prompts here.",
+  "Стан застосунку": "App status",
+  "Нові казки, помічник і живі голоси зараз недоступні.":
+    "New stories, the helper and natural voices are unavailable right now.",
+  "Готові казки, ігри та голос пристрою працюють. Онлайн-функції повернуться, коли дорослий їх увімкне.":
+    "Ready-made stories, games and the device voice still work. Online features return when a grown-up turns them on.",
+  "{who} ступає у {place}, і вітер приносить запах дощу й трави.":
+    "{who} steps into {place}, and the wind brings the smell of rain and grass.",
+  "У {place} {who} знаходить тихе місце, де можна просто побути.":
+    "In {place}, {who} finds a quiet spot where it is enough to simply be.",
+  "{who} приходить у {place} з маленьким ліхтариком у руці.":
+    "{who} comes to {place} with a little lantern in hand.",
+  "Тут {who} помічає: те, що здавалося важким, уже не таке велике.":
+    "Here {who} notices: what felt heavy is not so big any more.",
+  "{who} ще трохи сидить у тиші, а потім підводиться — спокійно й у своєму темпі.":
+    "{who} sits a little longer in the quiet, then gets up — calmly, at their own pace.",
+  "{who} забирає з {place} один теплий спогад.":
+    "{who} takes one warm memory away from {place}.",
+  "Маленька стежка: {place}": "A little path: {place}",
+  "{place} і тихий вогник": "{place} and a quiet little light",
+  "Історія, яку {who} забирає додому": "A story {who} takes home",
+  "Тиша була не порожня, а наповнена спокоєм.":
+    "The quiet was not empty; it was full of calm.",
+  "Іноді сум — це спосіб сказати, що щось було важливе.":
+    "Sometimes sadness is a way of saying that something mattered.",
+  "Хвилювання не зникає одразу, але поруч із ним дихати трохи легше.":
+    "Worry does not vanish at once, but breathing beside it is a little easier.",
+  "Злість можна впізнати й не лякатися її.":
+    "Anger can be recognised without being feared.",
+  "Маленький крок — теж справжня пригода.": "A small step is a real adventure too.",
+  "Попереду було стільки всього, що очі розбігалися.":
+    "There was so much ahead that the eyes wandered.",
+  "Між соняшниками гуляв теплий вітер, і земля була м’яка.":
+    "A warm wind walked between the sunflowers, and the earth was soft.",
+  "Поміж дерев ховалися тіні, але стежка була привітна.":
+    "Shadows hid among the trees, but the path was friendly.",
+  "Коники цвірінькали в траві, і час ішов повільно.":
+    "Grasshoppers chirped in the grass, and time moved slowly.",
+  "Хмари були схожі на подушки, і на них хотілося відпочити.":
+    "The clouds looked like pillows, and it was tempting to rest on them.",
+  "Небо було глибоке, і зорі світили рівно й спокійно.":
+    "The sky was deep, and the stars shone evenly and calmly.",
+  "Пензлі стояли в банці, а фарби пахли свіжістю.":
+    "Brushes stood in a jar, and the paints smelled fresh.",
+  "Стежка вилася між кущами, і кожен крок був тільки твій.":
+    "The path wound between the bushes, and every step was only yours.",
+  "Там можна було згорнутися калачиком і нікуди не квапитися.":
+    "There you could curl up and hurry nowhere.",
+  "Казка може закінчитися тут — і цього достатньо.":
+    "The story can end here — and that is enough.",
 };
 
 /**

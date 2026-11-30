@@ -1,10 +1,13 @@
-# Checks the production deployment (page, Supabase auth redirects and video
-# streaming) every day and on demand. The script uses only Node.js built-ins,
-# so no dependency install is needed.
+# Checks the production deployment (page, privacy, canonical, sitemap, robots,
+# Supabase auth redirects and video streaming) on every push to main, every day,
+# and on demand. The script uses only Node.js built-ins, so no dependency
+# install is needed.
 
 name: Deploy health check
 
 on:
+  push:
+    branches: [main]
   schedule:
     # Daily at 06:17 UTC; avoid the top of the hour when Actions is busiest.
     - cron: "17 6 * * *"
@@ -17,7 +20,7 @@ permissions:
 jobs:
   health:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
 
     steps:
       - name: Checkout
@@ -28,6 +31,23 @@ jobs:
           node-version: 22.x
           # This check installs no packages; skip npm cache autodetection.
           package-manager-cache: false
+      - name: Wait for this commit to go live
+        # A push starts a Vercel build; checking before it lands would report the
+        # previous commit. Poll the build's own commit marker, then verify it.
+        if: github.event_name == 'push'
+        run: |
+          for attempt in $(seq 1 60); do
+            live=$(curl -fsS "https://kryla-dobra-vnutrishnoho-svitu.vercel.app/version.json?deploy-check=$attempt" 2>/dev/null \
+              | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).commit||"")}catch{console.log("")}})')
+            if [ "$live" = "${{ github.sha }}" ]; then
+              echo "Live commit: $live"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Deployment for ${{ github.sha }} did not appear within 10 minutes." >&2
+          exit 1
+
       - name: Check production
         env:
           # The app's own backend, as recorded in supabase/config.toml. A different

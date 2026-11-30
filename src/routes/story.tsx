@@ -23,7 +23,7 @@ export const Route = createFileRoute("/story")({
   head: () =>
     pageHead(
       "Казка для мене",
-      "Обери друга, місце й настрій — Claude створить лагідну казку саме для тебе.",
+      "Обери друга, місце й настрій — і казка складеться саме для тебе.",
     ),
   component: StoryCompanion,
 });
@@ -231,13 +231,13 @@ function StoryCompanion() {
               </fieldset>
               <p className="rounded-2xl bg-secondary p-3 text-sm text-secondary-foreground">
                 {t(
-                  "До Claude надсилаються лише твій вік, мова й три вибори вище. Без імені, власних слів і збереження казки.",
+                  "Коли казкар доступний, до Claude надсилаються лише твій вік, мова й три вибори вище. Без імені, власних слів і збереження казки. Інакше казка складається на пристрої.",
                 )}
               </p>
               <Btn onClick={() => void generate()} disabled={loading} className="w-full">
                 <span className="inline-flex items-center gap-2">
                   <Sparkles className="h-5 w-5" />
-                  {loading ? t("Claude складає казку…") : t("Створити мою казку")}
+                  {loading ? t("Казка складається…") : t("Створити мою казку")}
                 </span>
               </Btn>
               <Btn
@@ -272,6 +272,13 @@ function StoryCompanion() {
         ) : (
           <article className="animate-fade-up space-y-4" aria-live="polite">
             <StoryPreview who={who} place={place} icon={feelingIcon} showHero />
+            {source === "app" && (
+              <p className="rounded-2xl bg-secondary p-4 text-sm text-secondary-foreground">
+                {t(
+                  "Казкар зараз відпочиває, тому цю казку складено тут, у застосунку. Готові казки чекають у Нічному небі.",
+                )}
+              </p>
+            )}
             <div className="paper-card overflow-hidden p-5 text-card-foreground sm:p-6">
               <p className="text-xs font-extrabold uppercase tracking-wide text-muted-foreground">
                 {t(
@@ -356,7 +363,7 @@ function StoryCompanion() {
               <Btn onClick={() => void generate()} disabled={loading}>
                 <span className="inline-flex items-center gap-2">
                   <BookOpen className="h-5 w-5" />
-                  {loading ? t("Claude складає казку…") : t("Інша казка")}
+                  {loading ? t("Казка складається…") : t("Інша казка")}
                 </span>
               </Btn>
               <Btn variant="soft" onClick={reset}>

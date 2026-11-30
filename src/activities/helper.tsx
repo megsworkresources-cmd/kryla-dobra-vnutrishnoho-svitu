@@ -7,6 +7,7 @@ import { Btn, Scene } from "@/components/Scene";
 import { CharacterSay } from "@/components/Character";
 import { StoryPreview } from "@/components/StoryPreview";
 import { findActivity } from "@/content/catalog";
+import { localSuggestion } from "@/content/helper-fallback.i18n";
 import { EMOTIONS } from "@/content/emotions";
 import { askHelper } from "@/lib/suggest.functions";
 import { markDone, useStore, type AgeBand } from "@/lib/store";
@@ -25,6 +26,8 @@ type Reply = {
   feeling: string;
   reply: string;
   why: string;
+  /** True when the answer was written by the app rather than the model. */
+  local?: boolean;
 };
 const MOOD_ICON: Record<Reply["mood"], string> = {
   calm: "🌿",
@@ -50,7 +53,7 @@ export function Helper() {
   const age = useStore((s) => s.age);
   const lang = useLang();
   const [text, setText] = useState("");
-  const [state, setState] = useState<"idle" | "loading" | "error" | "short" | "signin">("idle");
+  const [state, setState] = useState<"idle" | "loading" | "short">("idle");
   const [reply, setReply] = useState<Reply | null>(null);
   const request = useRef(0);
   const inFlight = useRef(false);
@@ -74,21 +77,25 @@ export function Helper() {
     const mine = ++request.current;
     sfx("select");
     setState("loading");
+    // The app can always answer from its own catalogue, so this never dead-ends.
+    const answerLocally = () => {
+      if (mine !== request.current) return;
+      setReply(localSuggestion(clean, lang));
+      setState("idle");
+    };
     try {
       const { supabase } = await import("@/integrations/supabase/client");
       const { data: auth } = await supabase.auth.getSession();
       if (!auth.session) {
-        setState("signin");
+        answerLocally();
         return;
       }
       const res = await askHelper({ data: { text: clean, age: AGE_ASK[age], lang } });
       if (mine !== request.current) return;
-      if (res.ok) {
-        setReply(res.suggestion);
-        setState("idle");
-      } else setState("error");
+      setReply(res.suggestion);
+      setState("idle");
     } catch {
-      if (mine === request.current) setState("error");
+      answerLocally();
     } finally {
       if (mine === request.current) inFlight.current = false;
     }
@@ -107,7 +114,7 @@ export function Helper() {
           <h2 className="mt-2 font-display text-2xl font-bold">{t("Розкажи, як ти")}</h2>
           <p className="mt-1 text-sm opacity-80">
             {t(
-              "Це єдине місце, де твої слова надсилаються для обробки, щоб підібрати вправу. Застосунок не зберігає твій текст.",
+              "Коли помічник доступний, твої слова надсилаються один раз, щоб підібрати вправу. Застосунок не зберігає твій текст. Інакше підказку підбирає сам застосунок, і слова нікуди не надсилаються.",
             )}
           </p>
         </div>
@@ -157,8 +164,7 @@ export function Helper() {
                 value={text}
                 onChange={(e) => {
                   setText(e.target.value);
-                  if (state === "error" || state === "short" || state === "signin")
-                    setState("idle");
+                  if (state === "short") setState("idle");
                 }}
                 rows={3}
                 maxLength={300}
@@ -174,26 +180,7 @@ export function Helper() {
                 {t("Додай ще хоча б одну літеру, щоб персонажі зрозуміли.")}
               </p>
             )}
-            {state === "signin" && (
-              <p className="paper-card p-4 text-center" role="alert">
-                {t("Попроси дорослого увійти, щоб персонажі могли підказати.")}{" "}
-                <Link
-                  to="/caregiver-login"
-                  search={{ redirect: "/helper" }}
-                  className="font-bold underline"
-                >
-                  {t("Для дорослих")}
-                </Link>
-              </p>
-            )}
-            {state === "error" && (
-              <div className="paper-card space-y-3 p-4 text-center" role="alert">
-                <p>{t("Персонажі тимчасово недоступні. Спробуй пізніше.")}</p>
-                <Btn variant="soft" disabled={busy || !text.trim()} onClick={() => void ask(text)}>
-                  {t("Спробувати ще")}
-                </Btn>
-              </div>
-            )}
+
           </div>
         )}
         {reply && (
@@ -205,6 +192,11 @@ export function Helper() {
               size="lg"
               text={reply.reply}
             />
+            {reply.local && (
+              <p className="text-center text-sm text-moon/80">
+                {t("Підібрано в застосунку — без надсилання слів.")}
+              </p>
+            )}
             {act && (
               <StoryPreview
                 who={reply.guide}
@@ -239,8 +231,10 @@ export function Helper() {
                 </p>
               </div>
             )}
-            {/* Only the suggested activity is reported, never the child's words or a reply that may echo them. */}
-            <ReportAi kind="helper" content={`activity:${reply.activity} guide:${reply.guide}`} />
+            {/* Only model output is reportable, and only the chosen activity is named. */}
+            {!reply.local && (
+              <ReportAi kind="helper" content={`activity:${reply.activity} guide:${reply.guide}`} />
+            )}
             <Btn
               variant="soft"
               onClick={() => {

@@ -89,6 +89,16 @@ describe("app-written story variations", () => {
     expect(b.title).not.toBe(a.title);
     expect(b.scenes[0]?.text).not.toBe(a.scenes[0]?.text);
   });
+  it("keeps changing the story across six taps instead of cycling three titles", () => {
+    const titles = new Set(
+      Array.from({ length: 6 }, (_, variant) => composedStory({ ...base, variant }).title),
+    );
+    const openings = new Set(
+      Array.from({ length: 6 }, (_, variant) => composedStory({ ...base, variant }).scenes[0]?.text),
+    );
+    expect(titles.size).toBe(6);
+    expect(openings.size).toBe(6);
+  });
   it("corrupt variant counters still produce a complete readable story", () => {
     for (const variant of [NaN, Infinity, -Infinity, -2.5]) {
       const story = composedStory({ ...base, variant });

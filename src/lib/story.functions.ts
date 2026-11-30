@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { hasAiProviderKey } from "./ai-key.server";
 import { tr } from "./i18n";
 
 export const StoryInput = z.object({
@@ -15,6 +16,16 @@ export const makeStory = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(StoryInput)
   .handler(async ({ data, context }) => {
+    // A missing key cannot produce a story; do not spend the family's quota on it.
+    if (!hasAiProviderKey())
+      return {
+        ok: false as const,
+        error: "config",
+        message: tr(
+          "Казкар зараз відпочиває. Цю казку складено в застосунку, а готові казки чекають у Нічному небі.",
+          data.lang,
+        ),
+      };
     const { reserveAiCall } = await import("./ai-quota.server");
     if (!(await reserveAiCall(context.supabase, "story")).allowed)
       return {

@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Compass, Image as ImageIcon, ListChecks, Sparkles } from "lucide-react";
 import { Btn, Scene } from "@/components/Scene";
 import { AddToHomeScreen } from "@/components/AddToHomeScreen";
+import { ReadinessNotice } from "@/components/ReadinessNotice";
 import { DeviceBackup } from "@/components/DeviceBackup";
 import { PLACES } from "@/content/places";
 import { CATALOG } from "@/content/catalog";
@@ -100,6 +101,7 @@ function Parents() {
 
   return (
     <Scene title="Для дорослих" back="/">
+      <ReadinessNotice />
       <div className="space-y-5">
         <div className="paper-card flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
           <span>{t("Ви увійшли як дорослий: {e}", { e: caregiver.email ?? "—" })}</span>

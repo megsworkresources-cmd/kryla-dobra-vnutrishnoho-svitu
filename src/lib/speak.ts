@@ -97,6 +97,37 @@ export function useSpeechState() {
   );
 }
 
+/**
+ * True once natural voices have failed terminally (missing key, no credits, a
+ * refusal), so settings can say that the device voice is what is playing
+ * instead of silently leaving "natural" selected.
+ */
+let naturalDown = false;
+const naturalListeners = new Set<() => void>();
+export function markNaturalDown() {
+  if (naturalDown) return;
+  naturalDown = true;
+  naturalListeners.forEach((l) => l());
+}
+export function useNaturalVoiceDown() {
+  return useSyncExternalStore(
+    (l) => {
+      naturalListeners.add(l);
+      return () => naturalListeners.delete(l);
+    },
+    () => naturalDown,
+    () => false,
+  );
+}
+
+/** Whether the device can speak Ukrainian at all; without it the fallback mispronounces it. */
+export function hasUkrainianVoice() {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return false;
+  return window.speechSynthesis
+    .getVoices()
+    .some((voice) => voice.lang.toLowerCase().replace("_", "-").startsWith("uk"));
+}
+
 function deviceSpeak(text: string, pitch: number, attempt = 0) {
   if (
     typeof window === "undefined" ||
@@ -282,7 +313,10 @@ export function speak(
         }
         play(r.audio);
       } else if (my === token) {
-        if (["402", "403", "401", "404", "config"].includes(r.error)) naturalPaused = true;
+        if (["402", "403", "401", "404", "config"].includes(r.error)) {
+          naturalPaused = true;
+          markNaturalDown();
+        }
         if (speechState !== "paused") deviceSpeak(text, pitch);
         else deferredDevice = () => deviceSpeak(text, pitch);
       }

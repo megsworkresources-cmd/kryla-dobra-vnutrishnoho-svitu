@@ -144,6 +144,9 @@
       "grants": { "anon": [], "authenticated": ["EXECUTE"] },
       "bodyMustInclude": [
         "coalesce auth.jwt ->> is_anonymous",
+        "delete from public.ai_reports where user_id = uid",
+        "delete from public.ai_usage_daily where user_id = uid",
+        "delete from public.ai_usage_burst where user_id = uid",
         "delete from public.shared_sunflowers where owner_id = uid",
         "delete from auth.users where id = uid"
       ]

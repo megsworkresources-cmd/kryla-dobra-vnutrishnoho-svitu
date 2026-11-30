@@ -28,6 +28,8 @@ Commitments: free for Ukrainian families; no ads aimed at children; no paywall; 
 
 ## 2. Verified codebase facts (snapshot)
 
+Snapshot first taken 2026-11-17; the privacy, AI, deletion, analytics, third-party and language rows were re-verified on 2026-11-30 against the rewritten privacy page.
+
 | Area | Finding | Label |
 |---|---|---|
 | Stack | TanStack Start web app; PWA via vite-plugin-pwa (generateSW), registered only from `src/lib/pwa-register.ts`, refused on dev/iframe/preview hosts | V |
@@ -38,17 +40,17 @@ Commitments: free for Ukrainian families; no ads aimed at children; no paywall; 
 | False positive | `src/activities/sky.tsx` "крила" = storks' wings in story text — not a brand reference, keep | V |
 | Child data | Progress, drawings, settings in browser `localStorage` (`src/lib/store.ts`) | V |
 | Caregiver gate | Adult pages under `src/routes/_caregiver/` (parents, shared-garden), server-checked; email/password sign-in, confirmation, reset | V |
-| Account deletion | In-app "Видалити акаунт" on parents page → `deleteMyAccount` deletes shared sunflower row and auth user | V |
+| Account deletion | In-app "Видалити акаунт" on parents page → `deleteMyAccount` → the `delete_my_account` RPC deletes the adult's shared sunflower, AI reports, AI usage counters and auth user | V |
 | Sunflower sharing | Adult opt-in; only a coarse stage via `grow_sunflower` RPC (≤1 stage/~20 h); public community garden reads stage projection only | V |
-| AI | Story, helper and natural voice require signed-in account + per-account in-memory hourly caps; helper sends child text once, not stored; reports store AI output only (`ai_reports`) | V |
+| AI | Story, helper and natural voice require a signed-in adult, then charge the call against durable Postgres credit limits (`reserve_ai_credit`: per-account five-minute and daily, plus a whole-app daily ceiling) before the model is asked; helper sends child text once, not stored; reports store AI output only (`ai_reports`) | V |
 | Outside links | Garden credit links wrapped in `GrownUpLink` adult check | V |
-| Privacy page | `/privacy` (UA/EN) describes device storage, visit statistics, Google Fonts, music storage, AI flows. Missing: controller identity and contact email | V |
-| Analytics | Lovable first-party visitor analytics and click tracking enabled in publish settings; `__lovableEvents` used for errors/WebMCP telemetry; no third-party analytics SDK | V |
-| Third parties | Google Fonts (`fonts.googleapis.com`), remotely hosted music/video files, Lovable Cloud (auth/db), Lovable AI gateway | V |
+| Privacy page | `/privacy` (UA/EN) describes device storage and the offline page cache, no analytics or tracking, Vercel and Supabase access logs, self-hosted fonts/music/film, the adult account (email, password hash, usage counters), named AI models, answer reports and deletion. Missing: controller identity and contact email | V |
+| Analytics | None: the deployed page loads only the app bundle — no analytics, advertising or tracking script and no tracking cookie. The `__lovableEvents` hooks in `webmcp-telemetry.ts` / `lovable-error-reporting.ts` stay inert without a Lovable-injected script | V |
+| Third parties | Vercel (pages, access logs), Supabase / Lovable Cloud (auth, database), Lovable AI gateway → Anthropic (stories), OpenAI (helper), Google (voice). Fonts, music and film are same-origin files under `public/`, so no third-party font or media host is contacted; outside links open only behind `GrownUpLink` | V |
 | Agent access | OAuth MCP exposing catalog data only; browser WebMCP map-only | V |
 | Media | Several full story films generated; 5 story films and 6 character clips still short loops (roadmap open) | V |
 | Devices | No physical iPhone/Android testing performed to date | M |
-| Language | Ukrainian source strings with EN dictionary (`src/lib/i18n.ts`), test-guarded | V |
+| Language | Ukrainian source strings with EN dictionary (`src/lib/i18n.ts`), guarded by `i18n.test.ts` and `ukrainian-language.test.ts` (plural forms, gendered verbs/adjectives in `{who}` templates and girl-hero stories, noun-after-`{n}` agreement, placeholder parity) | V |
 
 ---
 
@@ -88,7 +90,7 @@ KPI: 0 public "Kryla Dobra" references at launch.
 | B8 | Offline check: previously opened pages and cached media open in airplane mode | D | P1 | Pass on iOS + Android [M] |
 | B9 | Audio/video on real devices: silent switch, lock screen, interruptions, Bluetooth | D | **P0** | All voices/music audible after first tap on iOS 16.4+ [M] |
 | B10 | Accessibility: VoiceOver/TalkBack walk, captions present, 44px targets, reduced motion, contrast | D, UR | P1 | No blocker issues in 10 core flows [M] |
-| B11 | Analytics decision: keep Lovable first-party analytics or disable click tracking for child pages | F, L | P0 | Decision recorded; privacy page matches [LEGAL] |
+| B11 | Analytics decision: no visitor analytics or click tracking (resolved 2026-11-30; nothing to disable) | F, L | P0 | Privacy page matches the app [LEGAL] |
 | B12 | Error monitoring review weekly | D | P1 | Runtime error rate tracked |
 | B13 | Finish or explicitly defer 11 remaining films | F | P2 | Watch page has no broken items |
 
@@ -100,16 +102,17 @@ KPIs: Lighthouse PWA/a11y ≥ 90 on home [M]; 0 P0 device defects; Search Consol
 
 | Flow | Data | Where | Who sees | Retention | Review |
 |---|---|---|---|---|---|
-| Child play | progress, drawings, feelings choices, settings | device `localStorage` | nobody off-device | until browser data cleared | V |
-| Caregiver account | email, password hash, auth metadata | Lovable Cloud auth | operator | until in-app deletion | V · [LEGAL] retention/backups |
+| Child play | progress, drawings, feelings choices, settings, cached app pages | device `localStorage` + Cache Storage | nobody off-device | until browser data cleared | V |
+| Caregiver account | email, password hash, auth metadata | Supabase auth (Lovable Cloud) | operator | until in-app deletion | V · [LEGAL] retention/backups |
+| AI usage counters | account id, request kind (`story`/`helper`/`voice`), call count and credits spent, per UTC day and per five-minute window | `ai_usage_daily`, `ai_usage_burst` (deny-all; only the `reserve_ai_credit` definer writes) | operator | daily rows older than 8 days pruned on the next AI request; burst rows older than 1 h; all rows on account deletion | V |
 | Sunflower sharing | owner id + coarse stage + timestamps | `shared_sunflowers` (owner RLS); public projection stage-only | other caregivers/public see stage only | until withdrawal/deletion | V |
-| AI story | child's 3 choices (character, place, mood) | Lovable AI gateway → model provider | provider per its terms | not stored by app | V · [LEGAL] provider processing terms |
-| AI helper | free text typed by child | sent once to AI gateway | provider | not stored by app | V · **[LEGAL] highest sensitivity** (child free text may contain personal info) |
-| AI voice | app-written lines only | AI gateway TTS | provider | in-memory cache | V |
-| AI reports | AI output + reporter user id | `ai_reports` | operator | undefined | V · define retention [LEGAL] |
-| Visit analytics | pages, referrer, country, browser/OS/device, time on page, clicks, errors | Lovable analytics (first-party, cookie-free per Lovable) | operator, Lovable | per Lovable (privacy page cites 90 d / 1 y) | V · [LEGAL] child-directed analytics |
-| Fonts | IP, user agent | Google Fonts | Google | Google policy | V · consider self-hosting [I] |
-| Media files | IP, user agent | remote file storage/CDN | host | host policy | V |
+| AI story | child's 3 choices (character, place, mood) | Lovable AI gateway → Anthropic | provider per its terms | not stored by app | V · [LEGAL] provider processing terms |
+| AI helper | free text typed by child | sent once to Lovable AI gateway → OpenAI | provider | not stored by app | V · **[LEGAL] highest sensitivity** (child free text may contain personal info) |
+| AI voice | app-written lines only | Lovable AI gateway → Google TTS | provider | in-memory cache | V |
+| AI reports | AI output + reporter user id | `ai_reports` | operator | until account deletion (no timer) | V · define retention [LEGAL] |
+| Hosting access logs | IP address, browser, page address, time | Vercel and Supabase request logs | Vercel, Supabase, operator | provider default, not set by the app | V · [LEGAL] confirm provider retention |
+| Fonts, music, film | IP address, user agent | same origin (`public/fonts`, `/audio`, `/media/video`) | the app's own host | host access logs | V |
+| Outside links | nothing until an adult taps | other site | that site | that site's policy | V |
 | MCP/WebMCP | catalog/map data only | — | AI agents | — | V |
 
 ### C2. Checklist
@@ -120,8 +123,8 @@ KPIs: Lighthouse PWA/a11y ≥ 90 on home [M]; 0 P0 device defects; Search Consol
 | C2.2 | Legal review of privacy page vs Ukrainian Law "On Personal Data Protection", GDPR (diaspora EU), COPPA (US) | L | **P0** | Written sign-off |
 | C2.3 | Decide whether AI helper is available in pilot/stores; consider adult-only or disabled for Kids-category builds | F, L | **P0** | Decision recorded |
 | C2.4 | Confirm AI provider DPA/terms permit child-adjacent use | L | P0 | Documented |
-| C2.5 | Retention policy for `ai_reports`, auth logs, analytics | L, D | P1 | Stated on privacy page |
-| C2.6 | Self-host fonts to remove Google request on child pages [I] | D | P1 | No third-party font request |
+| C2.5 | Retention policy for `ai_reports`, AI usage counters, access logs | L, D | P1 | Stated on privacy page (counters 8 d, reports until deletion); provider log retention confirmed [LEGAL] |
+| C2.6 | Self-host fonts to remove the Google request on child pages [I] — **done 2026-11-29**: fonts, music and film now ship from `public/` | D | P1 | No third-party font or media request |
 | C2.7 | Safety content: distress keywords in helper text route to calm activity + "tell a trusted adult" + Ukrainian helplines reviewed by UR/psychologist | UR, P, D | P0 | Psychologist approval |
 | C2.8 | Wording audit: no "no data collected", no clinical/therapy claims anywhere | UR, L | P0 | Pass |
 | C2.9 | Confirm no child-targeted ads, no third-party ad/analytics SDK; any new SDK requires Apple Kids + Google Families evaluation first | D | P0 | SDK inventory = Lovable/Cloud only |
@@ -180,7 +183,7 @@ No approval is promised. A wrapped website risks rejection under Apple guideline
 | F5 | Privacy forms: App Privacy "nutrition label" / Data safety section, consistent with Phase C map | ✓ | ✓ | F, L | P0 |
 | F6 | Parental gate before outside links, sign-in, reports, purchases (GrownUpLink exists for links [V]; verify sign-in entry is gated [M]) | ✓ | ✓ | D | P0 |
 | F7 | Account deletion in-app [V] + web deletion URL (Google requires) | ✓ | ✓ | D | P0 |
-| F8 | SDK inventory: no ads/analytics SDKs; review Lovable analytics inside wrapper [LEGAL] | ✓ | Families Self-Certified SDKs only if ads ever | D, L | P0 |
+| F8 | SDK inventory: no ads/analytics SDKs in the web build; re-check the native wrapper before submission [LEGAL] | ✓ | Families Self-Certified SDKs only if ads ever | D, L | P0 |
 | F9 | Support URL, privacy URL, marketing URL on production domain | ✓ | ✓ | F, D | P0 |
 | F10 | Screenshots (6.7"/6.5" iPhone, iPad if supported; phone/tablet Android), UA + EN listings | ✓ | ✓ | F, UR | P1 |
 | F11 | Review notes with demo caregiver account | ✓ | ✓ | F | P1 |
@@ -248,7 +251,7 @@ Status values: Not started · In progress · Blocked · Done · Deferred.
 | P0 | C2.2 Legal review of privacy & data flows | L | Not started | counsel engaged | |
 | P0 | C2.3 AI helper scope for children | F, L | Not started | decision | |
 | P0 | C2.7 Distress handling reviewed by psychologist | UR, P | Not started | partner | |
-| P0 | B11 Analytics/click-tracking decision | F, L | Not started | | |
+| P0 | B11 Analytics/click-tracking decision | F, L | Done | None — the app ships no analytics or click tracking (2026-11-30) | |
 | P0 | B9 Real-device audio/video check | D | Not started | devices | |
 | P0 | A4/B2–B4 OG image, sitemap, canonical | D | Not started | domain | |
 | P1 | A1/A2 Remove Kryla Dobra from README/MCP | D | Not started | | |
@@ -268,10 +271,8 @@ iOS Safari + home-screen app (iOS 16.4+ and oldest target), Android Chrome: firs
 ## 8. Inferred risks [I]
 
 - Child free text in helper may include identifying details → provider exposure.
-- Click tracking on child pages may conflict with store kids policies.
-- Google Fonts request from child pages = third-party IP exposure.
+- Vercel/Supabase access logs show the device IP to the hosts; the policy discloses this, but their retention is unconfirmed [I].
 - 5–13 spans multiple Apple age bands; may require choosing one or Kids 9–11 + separate positioning.
-- In-memory AI caps reset on server restart; not a hard spend limit.
 - Wrapped-website store builds risk 4.2 rejection.
 - Old subdomain may persist in shared links/search after rename.
 
@@ -284,7 +285,7 @@ Markdown only; no application code, routes, assets, database, auth, analytics or
 1. Production domain name and registrar.
 2. Legal entity / data controller and public contact email.
 3. AI helper availability for children (on / adult-only / off) in web and store builds.
-4. Keep or disable click tracking/visitor analytics on child pages.
+4. ~~Keep or disable click tracking/visitor analytics on child pages.~~ Resolved 2026-11-30: the app ships neither.
 5. Store age band(s) and native-wrapper approach/developer.
 6. Pilot partners and psychologist reviewer.
 7. Whether to finish or defer remaining 11 films.

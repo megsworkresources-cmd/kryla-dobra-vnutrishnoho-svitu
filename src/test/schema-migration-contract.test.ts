@@ -103,7 +103,11 @@ describe("baseline migration and schema contract", () => {
     // check fail on a schema the migration itself creates.
     for (const [identity, spec] of Object.entries(contract.functions)) {
       const name = identity.slice("public.".length, identity.indexOf("("));
-      const body = migration.slice(migration.indexOf(`function public.${name}`));
+      // A later migration may replace a function with `create or replace`; the last
+      // definition is the one a rebuild and the drift check actually see.
+      const body = migration.slice(
+        migration.lastIndexOf(`create or replace function public.${name}`),
+      );
       for (const fragment of spec.bodyMustInclude ?? []) {
         const tokens = fragment
           .toLowerCase()

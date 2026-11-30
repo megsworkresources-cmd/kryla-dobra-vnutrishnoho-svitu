@@ -309,7 +309,6 @@ export const EXTRAS: Record<string, string> = {
     "Every star is someone’s hope. Yours is here too. A wish doesn’t have to be big.",
   "Тягни свою зорю пальцем. Торкнись будь-якої — побачиш її світло.":
     "Drag your star with a finger. Touch any star to see its light.",
-  "{n} зірок світиться": "{n} stars shining",
   "Світиться: {n}": "Shining: {n}",
   "Оновити небо": "Refresh the sky",
   "Зоря казки": "A story’s star",

@@ -249,6 +249,8 @@ Status values: Not started · In progress · Blocked · Done · Deferred.
 | P0 | A3/B1 Production domain without old brand | F, D | Not started | domain decision | |
 | P0 | C2.1 Controller + contact on privacy page | F | Not started | contact details | |
 | P0 | Apply `20261130190000` delete scope, then restore the wider deletion wording on `/privacy` | D | Blocked | `SUPABASE_DB_PASSWORD` | |
+| P0 | Point the production server at the migrated project: `/health.json` reports `vnfroqbkxvomvgtamnpf.supabase.co` as the server database while the browser bundle is built with `pahlmmtskmlrhcuevdyc.supabase.co` (config.toml, `.env.production` and `supabase/migrations` all target pahlmm). Until both sides match, server auth, deletion and AI limits run against a database the migrations never reached | D | Blocked | Vercel env `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` (and the `VITE_` pair) | |
+| P0 | Make AI generation work: set `LOVABLE_API_KEY` on the host and apply `20261130180000_ai_cost_credits.sql`. `/health.json` reports the key missing and `reserve_ai_credit` absent, so every story, helper answer and natural voice fails closed | D | Blocked | `LOVABLE_API_KEY`, `SUPABASE_DB_PASSWORD` | |
 | P0 | C2.2 Legal review of privacy & data flows | L | Not started | counsel engaged | |
 | P0 | C2.3 AI helper scope for children | F, L | Not started | decision | |
 | P0 | C2.7 Distress handling reviewed by psychologist | UR, P | Not started | partner | |

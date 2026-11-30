@@ -1,10 +1,7 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { PUBLIC_PATHS, PRIVATE_PATHS, sitemapXml } from "@/content/site";
+import { PUBLIC_PATHS, PRIVATE_PATHS, robotsTxt, sitemapXml } from "@/content/site";
 import { absoluteUrl, canonicalHref, SITE_URL } from "@/content/site-url";
 import { pageHead } from "@/content/journeys";
-
-const robots = readFileSync("public/robots.txt", "utf8");
 
 describe("sitemap", () => {
   it("lists every child and family page once, as absolute urls", () => {
@@ -35,8 +32,12 @@ describe("sitemap", () => {
   });
 
   it("is advertised to crawlers and keeps caregiver pages out", () => {
+    const robots = robotsTxt();
     expect(robots).toContain(`Sitemap: ${SITE_URL}/sitemap.xml`);
-    expect(robots).toMatch(/Disallow: \/parents/);
+    for (const path of PRIVATE_PATHS) {
+      expect(robots).toContain(`Disallow: ${path}`);
+    }
+    expect(robots).toMatch(/^User-agent: \*\nAllow: \/\n/);
   });
 });
 

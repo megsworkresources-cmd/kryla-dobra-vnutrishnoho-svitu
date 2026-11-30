@@ -31,3 +31,22 @@ export function sitemapResponse(): Response {
     },
   });
 }
+
+/**
+ * robots.txt is generated rather than kept in public/ so its sitemap line follows the
+ * same SITE_URL as the canonical links and the sitemap itself. A published host is
+ * never typed here, so choosing the launch domain stays a single build value.
+ */
+export function robotsTxt(): string {
+  const disallow = PRIVATE_PATHS.map((path) => `Disallow: ${path}`).join("\n");
+  return `User-agent: *\nAllow: /\n${disallow}\n\nSitemap: ${absoluteUrl("/sitemap.xml")}\n`;
+}
+
+export function robotsResponse(): Response {
+  return new Response(robotsTxt(), {
+    headers: {
+      "content-type": "text/plain; charset=utf-8",
+      "cache-control": "public, max-age=3600",
+    },
+  });
+}

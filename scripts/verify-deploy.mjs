@@ -3,7 +3,8 @@
  * Post-deploy check for the production app.
  *
  * Verifies that the live page responds, that /privacy still serves every policy
- * section written in src/routes/privacy.tsx, that /health.json reports the model
+ * section written in src/routes/privacy.tsx, that each page names itself canonical,
+ * that /sitemap.xml still lists the public pages, that /health.json reports the model
  * key and required database functions as present, and that every video record under
  * src/assets/video streams with HTTP 206 and its recorded byte size. When the
  * host exposes a deployment commit marker, it also checks that commit.
@@ -60,6 +61,10 @@ if (values.help) {
 }
 
 const base = values.base.replace(/\/+$/, "");
+// Canonical, sitemap and robots are built from SITE_URL: the production host by
+// default, but a local preview answers on its own origin, so both are accepted.
+const knownOrigins = new Set([new URL(base).origin, new URL(DEFAULT_BASE).origin]);
+const SITE_SOURCE = path.resolve("src/content/site.ts");
 const failures = [];
 const pass = (message) => console.log(`✓ ${message}`);
 const fail = (message) => {
@@ -172,6 +177,118 @@ try {
   }
 } catch (error) {
   fail(`privacy page: ${error.message}`);
+}
+
+/**
+ * Grown-up paths are read from src/content/site.ts so this check follows the list the
+ * sitemap and robots.txt are built from, instead of a copy that could drift from it.
+ */
+function privatePaths() {
+  try {
+    const source = readFileSync(SITE_SOURCE, "utf8");
+    const list = source.match(/export const PRIVATE_PATHS\s*=\s*\[([\s\S]*?)\]/)?.[1] ?? "";
+    return [...list.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+  } catch {
+    return [];
+  }
+}
+
+const canonicalHrefs = (html) =>
+  [...html.matchAll(/<link\b[^>]*\brel=["']canonical["'][^>]*>/gi)].map(
+    (match) => match[0].match(/\bhref=["']([^"']*)["']/i)?.[1] ?? "",
+  );
+
+/** One canonical per page, absolute, pointing at that same page. */
+async function checkCanonical(pagePath, label) {
+  try {
+    const response = await fetch(`${base}${pagePath}?deploy-check=${Date.now()}`, {
+      headers: { "cache-control": "no-cache" },
+      redirect: "follow",
+    });
+    if (!response.ok) {
+      fail(`${label}: expected 200, got ${response.status}`);
+      return;
+    }
+    const found = canonicalHrefs(await response.text());
+    if (found.length !== 1) {
+      fail(`${label}: expected one canonical link, found ${found.length}`);
+      return;
+    }
+    let url;
+    try {
+      url = new URL(found[0]);
+    } catch {
+      fail(`${label}: canonical ${found[0] || "(missing href)"} is not an absolute URL`);
+      return;
+    }
+    const expectedPath = pagePath === "/" ? "/" : pagePath;
+    if (url.pathname !== expectedPath) {
+      fail(`${label}: canonical points at ${url.pathname}, expected ${expectedPath}`);
+    } else if (!knownOrigins.has(url.origin)) {
+      fail(
+        `${label}: canonical points at ${url.origin}, expected ${[...knownOrigins].join(" or ")}`,
+      );
+    } else {
+      pass(`${label}: ${url.href}`);
+    }
+  } catch (error) {
+    fail(`${label}: ${error.message}`);
+  }
+}
+
+await checkCanonical("/", "canonical link");
+await checkCanonical("/privacy", "canonical link on /privacy");
+
+const grownUpPaths = privatePaths();
+if (!grownUpPaths.length) {
+  fail("sitemap: could not read PRIVATE_PATHS from src/content/site.ts to rule them out");
+}
+try {
+  const response = await fetch(`${base}/sitemap.xml?deploy-check=${Date.now()}`, {
+    headers: { "cache-control": "no-cache" },
+    redirect: "follow",
+  });
+  if (!response.ok) {
+    fail(`sitemap: expected 200, got ${response.status}`);
+  } else {
+    const type = response.headers.get("content-type") ?? "";
+    const xml = await response.text();
+    const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+    const urls = locs.map((loc) => {
+      try {
+        return new URL(loc);
+      } catch {
+        return null;
+      }
+    });
+    const origins = [...new Set(urls.filter(Boolean).map((url) => url.origin))];
+    const privateLoc = urls.find(
+      (url) =>
+        url &&
+        grownUpPaths.some((p) => url.pathname === p || url.pathname.startsWith(`${p}/`)),
+    );
+    if (!/xml/.test(type)) {
+      fail(`sitemap: content-type is ${type || "(missing)"}, expected XML`);
+    } else if (!locs.length || urls.some((url) => !url)) {
+      fail(
+        `sitemap: ${locs.length ? "some <loc> entries are not absolute URLs" : "lists no pages"}`,
+      );
+    } else if (!xml.includes("<urlset")) {
+      fail("sitemap: missing the <urlset> element");
+    } else if (privateLoc) {
+      fail(`sitemap: publishes grown-up page ${privateLoc.pathname}`);
+    } else if (origins.length !== 1 || !knownOrigins.has(origins[0])) {
+      fail(
+        `sitemap: urls point at ${origins.join(", ") || "(none)"}, expected ${[...knownOrigins].join(" or ")}`,
+      );
+    } else if (locs.length < 20) {
+      fail(`sitemap: lists only ${locs.length} pages, expected at least 20`);
+    } else {
+      pass(`sitemap: ${locs.length} absolute public pages for ${origins[0]}`);
+    }
+  }
+} catch (error) {
+  fail(`sitemap: ${error.message}`);
 }
 
 if (values["skip-health"]) {

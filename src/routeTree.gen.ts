@@ -30,6 +30,7 @@ import { Route as PuddlesRouteImport } from './routes/puddles'
 import { Route as RaindropRouteImport } from './routes/raindrop'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ResourcesRouteImport } from './routes/resources'
+import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SafeRouteImport } from './routes/safe'
 import { Route as SafeDrawingRouteImport } from './routes/safe-drawing'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -162,6 +163,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const ResourcesRoute = ResourcesRouteImport.update({
   id: '/resources',
   path: '/resources',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
+  id: '/robots.txt',
+  path: '/robots.txt',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SafeRoute = SafeRouteImport.update({
@@ -332,6 +338,7 @@ export interface FileRoutesByFullPath {
   '/raindrop': typeof RaindropRoute
   '/reset-password': typeof ResetPasswordRoute
   '/resources': typeof ResourcesRoute
+  '/robots.txt': typeof RobotsDottxtRoute
   '/safe': typeof SafeRoute
   '/safe-drawing': typeof SafeDrawingRoute
   '/settings': typeof SettingsRoute
@@ -383,6 +390,7 @@ export interface FileRoutesByTo {
   '/raindrop': typeof RaindropRoute
   '/reset-password': typeof ResetPasswordRoute
   '/resources': typeof ResourcesRoute
+  '/robots.txt': typeof RobotsDottxtRoute
   '/safe': typeof SafeRoute
   '/safe-drawing': typeof SafeDrawingRoute
   '/settings': typeof SettingsRoute
@@ -436,6 +444,7 @@ export interface FileRoutesById {
   '/raindrop': typeof RaindropRoute
   '/reset-password': typeof ResetPasswordRoute
   '/resources': typeof ResourcesRoute
+  '/robots.txt': typeof RobotsDottxtRoute
   '/safe': typeof SafeRoute
   '/safe-drawing': typeof SafeDrawingRoute
   '/settings': typeof SettingsRoute
@@ -489,6 +498,7 @@ export interface FileRouteTypes {
     | '/raindrop'
     | '/reset-password'
     | '/resources'
+    | '/robots.txt'
     | '/safe'
     | '/safe-drawing'
     | '/settings'
@@ -540,6 +550,7 @@ export interface FileRouteTypes {
     | '/raindrop'
     | '/reset-password'
     | '/resources'
+    | '/robots.txt'
     | '/safe'
     | '/safe-drawing'
     | '/settings'
@@ -592,6 +603,7 @@ export interface FileRouteTypes {
     | '/raindrop'
     | '/reset-password'
     | '/resources'
+    | '/robots.txt'
     | '/safe'
     | '/safe-drawing'
     | '/settings'
@@ -645,6 +657,7 @@ export interface RootRouteChildren {
   RaindropRoute: typeof RaindropRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ResourcesRoute: typeof ResourcesRoute
+  RobotsDottxtRoute: typeof RobotsDottxtRoute
   SafeRoute: typeof SafeRoute
   SafeDrawingRoute: typeof SafeDrawingRoute
   SettingsRoute: typeof SettingsRoute
@@ -821,6 +834,13 @@ declare module '@tanstack/react-router' {
       path: '/resources'
       fullPath: '/resources'
       preLoaderRoute: typeof ResourcesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/robots.txt': {
+      id: '/robots.txt'
+      path: '/robots.txt'
+      fullPath: '/robots.txt'
+      preLoaderRoute: typeof RobotsDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/safe': {
@@ -1065,6 +1085,7 @@ const rootRouteChildren: RootRouteChildren = {
   RaindropRoute: RaindropRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ResourcesRoute: ResourcesRoute,
+  RobotsDottxtRoute: RobotsDottxtRoute,
   SafeRoute: SafeRoute,
   SafeDrawingRoute: SafeDrawingRoute,
   SettingsRoute: SettingsRoute,

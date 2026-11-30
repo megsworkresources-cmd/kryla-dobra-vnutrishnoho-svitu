@@ -1,8 +1,0 @@
-User-agent: *
-Allow: /
-Disallow: /parents
-Disallow: /shared-garden
-Disallow: /caregiver-login
-Disallow: /reset-password
-
-Sitemap: https://kryla-dobra-vnutrishnoho-svitu.vercel.app/sitemap.xml

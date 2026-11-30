@@ -1,5 +1,5 @@
 {
-  "$comment": "Expected shape of the deployed public schema. `bun run db:drift` compares the live database against this file and against supabase/migrations/20261127180000_baseline_public_schema.sql, and fails when a policy, grant, column or function has drifted. Expressions are compared after normalisation (case, whitespace, parentheses and casts are ignored), so formatting alone is not drift. Only the security-relevant surface is listed: RLS, policies, table grants, function identity/returns/security/search_path/grants, and a few required body fragments of each RPC.",
+  "$comment": "Expected shape of the deployed public schema. `bun run db:drift` compares the live database against this file and against supabase/migrations/20261127180000_baseline_public_schema.sql, and fails when a policy, grant, column or function has drifted, and also when the database holds a table or function this file does not define, so every deployed object is reproducible from supabase/migrations/. Expressions are compared after normalisation (case, whitespace, parentheses and casts are ignored), so formatting alone is not drift. Only the security-relevant surface is listed: RLS, policies, table grants, function identity/returns/security/search_path/grants, and a few required body fragments of each RPC.",
   "tables": {
     "public.ai_usage_burst": {
       "rls": true,

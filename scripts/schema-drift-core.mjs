@@ -142,9 +142,12 @@ export function diffSchema(contract, live) {
     }
   }
 
+  // An object the repository does not define cannot be reproduced from
+  // supabase/migrations, so it is drift even when it looks harmless: the next
+  // deploy of a fresh project would not have it.
   for (const table of Object.keys(liveTables)) {
     if (!(table in expectedTables))
-      warnings.push(`table ${table} exists but is not in the contract`);
+      failures.push(`table ${table} exists but is not in the contract`);
   }
 
   const expectedFunctions = contract.functions ?? {};
@@ -187,7 +190,7 @@ export function diffSchema(contract, live) {
   }
   for (const identity of Object.keys(liveFunctions)) {
     if (!(identity in expectedFunctions)) {
-      warnings.push(`function ${identity} exists but is not in the contract`);
+      failures.push(`function ${identity} exists but is not in the contract`);
     }
   }
 

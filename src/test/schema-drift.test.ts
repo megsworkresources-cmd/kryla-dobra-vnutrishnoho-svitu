@@ -194,7 +194,7 @@ describe("schema drift", () => {
     ).toBe(true);
   });
 
-  it("warns about unrelated objects without failing", () => {
+  it("fails when the database has objects the contract does not define", () => {
     const extra = live();
     extra.tables["public.tmp_notes"] = {
       rls: false,
@@ -202,8 +202,19 @@ describe("schema drift", () => {
       grants: { anon: [], authenticated: [] },
       policies: {},
     };
+    extra.functions["public.tmp_helper()"] = {
+      returns: "void",
+      security: "INVOKER",
+      volatility: "VOLATILE",
+      config: [],
+      grants: { anon: [], authenticated: [] },
+      body: "BEGIN END;",
+    };
     const report = diffSchema(contract, extra);
-    expect(report.failures).toEqual([]);
-    expect(report.warnings).toEqual(["table public.tmp_notes exists but is not in the contract"]);
+    expect(report.failures).toEqual([
+      "table public.tmp_notes exists but is not in the contract",
+      "function public.tmp_helper() exists but is not in the contract",
+    ]);
+    expect(report.warnings).toEqual([]);
   });
 });

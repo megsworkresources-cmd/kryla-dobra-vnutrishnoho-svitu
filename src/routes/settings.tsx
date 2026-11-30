@@ -85,6 +85,19 @@ const NARRATORS = [
 function Settings() {
   const speechState = useSpeechState();
   const naturalDown = useNaturalVoiceDown();
+  // Device voices only exist in the browser, so probe after mount; checking during
+  // server rendering would warn on every phone that does have a Ukrainian voice.
+  const [noUkrainianVoice, setNoUkrainianVoice] = useState(false);
+  useEffect(() => {
+    const update = () => setNoUkrainianVoice(!hasUkrainianVoice());
+    update();
+    const synth =
+      typeof window !== "undefined" && "speechSynthesis" in window
+        ? window.speechSynthesis
+        : null;
+    synth?.addEventListener?.("voiceschanged", update);
+    return () => synth?.removeEventListener?.("voiceschanged", update);
+  }, []);
   const t = useT();
   const s = useStore((x) => x);
   const musicStatus = useMusicStatus();
@@ -288,7 +301,7 @@ function Settings() {
               </Btn>
             </div>
           )}
-          {s.voiceEngine === "natural" && !hasUkrainianVoice() && (
+          {s.voiceEngine === "natural" && noUkrainianVoice && (
             <p className="rounded-2xl bg-secondary px-4 py-3 text-sm text-muted-foreground">
               {t(
                 "На цьому пристрої немає українського голосу. Якщо живі голоси недоступні, українські слова можуть звучати неправильно — додайте український голос у налаштуваннях телефона.",

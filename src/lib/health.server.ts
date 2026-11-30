@@ -19,6 +19,8 @@ export interface HealthReport {
   ai: { providerKey: boolean };
   database: {
     reachable: boolean;
+    /** Hostname of the project the server probed; already public in the client bundle. */
+    project: string | null;
     functions: Record<string, boolean>;
   };
 }
@@ -107,10 +109,17 @@ export async function healthReport(
 
   const providerKey = Boolean(env.providerKey);
   const allFunctions = Object.values(functions).every(Boolean);
+  const project = (() => {
+    try {
+      return env.supabaseUrl ? new URL(env.supabaseUrl).hostname : null;
+    } catch {
+      return null;
+    }
+  })();
   return {
     ok: reachable && allFunctions && providerKey,
     checkedAt: new Date().toISOString(),
     ai: { providerKey },
-    database: { reachable, functions },
+    database: { reachable, project, functions },
   };
 }

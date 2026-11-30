@@ -68,11 +68,11 @@ describe("readiness report", () => {
     );
   });
 
-  it("never echoes the key or the project URL", async () => {
+  it("names the project it probed but never echoes a key", async () => {
     const report = await healthReport(env, answer(401));
     const serialised = JSON.stringify(report);
+    expect(report.database.project).toBe("example.supabase.co");
     expect(serialised).not.toContain("publishable-key");
     expect(serialised).not.toContain("provider-key");
-    expect(serialised).not.toContain("example.supabase.co");
   });
 });

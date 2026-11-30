@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Database } from "@/integrations/supabase/types";
 import { hasAiProviderKey } from "./ai-key.server";
 import { tr } from "./i18n";
 
@@ -12,10 +14,16 @@ export const StoryInput = z.object({
   lang: z.enum(["uk", "en"]),
 });
 
-export const makeStory = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator(StoryInput)
-  .handler(async ({ data, context }) => {
+type StoryContext = { supabase: SupabaseClient<Database> };
+
+/** Exported so tests can prove the key check happens before any quota charge. */
+export async function makeStoryHandler({
+  data,
+  context,
+}: {
+  data: z.infer<typeof StoryInput>;
+  context: StoryContext;
+}) {
     // A missing key cannot produce a story; do not spend the family's quota on it.
     if (!hasAiProviderKey())
       return {
@@ -55,4 +63,9 @@ export const makeStory = createServerFn({ method: "POST" })
               ),
       };
     }
-  });
+}
+
+export const makeStory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(StoryInput)
+  .handler(({ data, context }) => makeStoryHandler({ data, context }));

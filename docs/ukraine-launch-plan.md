@@ -40,7 +40,7 @@ Snapshot first taken 2026-11-17; the privacy, AI, deletion, analytics, third-par
 | False positive | `src/activities/sky.tsx` "крила" = storks' wings in story text — not a brand reference, keep | V |
 | Child data | Progress, drawings, settings in browser `localStorage` (`src/lib/store.ts`) | V |
 | Caregiver gate | Adult pages under `src/routes/_caregiver/` (parents, shared-garden), server-checked; email/password sign-in, confirmation, reset | V |
-| Account deletion | In-app "Видалити акаунт" on parents page → `deleteMyAccount` → the `delete_my_account` RPC deletes the adult's shared sunflower, AI reports, AI usage counters and auth user | V |
+| Account deletion | In-app "Видалити акаунт" on parents page → `deleteMyAccount` → today the `delete_my_account` RPC deletes the adult's shared sunflower and auth user. AI reports and usage counters are erased only after `20261130190000_account_deletion_scope.sql` is applied (still pending) | V |
 | Sunflower sharing | Adult opt-in; only a coarse stage via `grow_sunflower` RPC (≤1 stage/~20 h); public community garden reads stage projection only | V |
 | AI | Story, helper and natural voice require a signed-in adult, then charge the call against durable Postgres credit limits (`reserve_ai_credit`: per-account five-minute and daily, plus a whole-app daily ceiling) before the model is asked; helper sends child text once, not stored; reports store AI output only (`ai_reports`) | V |
 | Outside links | Garden credit links wrapped in `GrownUpLink` adult check | V |
@@ -104,12 +104,12 @@ KPIs: Lighthouse PWA/a11y ≥ 90 on home [M]; 0 P0 device defects; Search Consol
 |---|---|---|---|---|---|
 | Child play | progress, drawings, feelings choices, settings, cached app pages | device `localStorage` + Cache Storage | nobody off-device | until browser data cleared | V |
 | Caregiver account | email, password hash, auth metadata | Supabase auth (Lovable Cloud) | operator | until in-app deletion | V · [LEGAL] retention/backups |
-| AI usage counters | account id, request kind (`story`/`helper`/`voice`), call count and credits spent, per UTC day and per five-minute window | `ai_usage_daily`, `ai_usage_burst` (deny-all; only the `reserve_ai_credit` definer writes) | operator | daily rows older than 8 days pruned on the next AI request; burst rows older than 1 h; all rows on account deletion | V |
+| AI usage counters | account id, request kind (`story`/`helper`/`voice`), call count and credits spent, per UTC day and per five-minute window | `ai_usage_daily`, `ai_usage_burst` (deny-all; only the `reserve_ai_credit` definer writes) | operator | daily rows older than 8 days pruned on the next AI request; burst rows older than 1 h; **survive account deletion until `20261130190000` applies** | V |
 | Sunflower sharing | owner id + coarse stage + timestamps | `shared_sunflowers` (owner RLS); public projection stage-only | other caregivers/public see stage only | until withdrawal/deletion | V |
 | AI story | child's 3 choices (character, place, mood) | Lovable AI gateway → Anthropic | provider per its terms | not stored by app | V · [LEGAL] provider processing terms |
 | AI helper | free text typed by child | sent once to Lovable AI gateway → OpenAI | provider | not stored by app | V · **[LEGAL] highest sensitivity** (child free text may contain personal info) |
 | AI voice | app-written lines only | Lovable AI gateway → Google TTS | provider | in-memory cache | V |
-| AI reports | AI output + reporter user id | `ai_reports` | operator | until account deletion (no timer) | V · define retention [LEGAL] |
+| AI reports | AI output + reporter user id | `ai_reports` | operator | no timer; **survives account deletion until `20261130190000` applies** | V · define retention [LEGAL] |
 | Hosting access logs | IP address, browser, page address, time | Vercel and Supabase request logs | Vercel, Supabase, operator | provider default, not set by the app | V · [LEGAL] confirm provider retention |
 | Fonts, music, film | IP address, user agent | same origin (`public/fonts`, `/audio`, `/media/video`) | the app's own host | host access logs | V |
 | Outside links | nothing until an adult taps | other site | that site | that site's policy | V |
@@ -248,6 +248,7 @@ Status values: Not started · In progress · Blocked · Done · Deferred.
 |---|---|---|---|---|---|
 | P0 | A3/B1 Production domain without old brand | F, D | Not started | domain decision | |
 | P0 | C2.1 Controller + contact on privacy page | F | Not started | contact details | |
+| P0 | Apply `20261130190000` delete scope, then restore the wider deletion wording on `/privacy` | D | Blocked | `SUPABASE_DB_PASSWORD` | |
 | P0 | C2.2 Legal review of privacy & data flows | L | Not started | counsel engaged | |
 | P0 | C2.3 AI helper scope for children | F, L | Not started | decision | |
 | P0 | C2.7 Distress handling reviewed by psychologist | UR, P | Not started | partner | |

@@ -21,10 +21,7 @@ import { composedStory } from "@/content/story-builder";
 
 export const Route = createFileRoute("/story")({
   head: () =>
-    pageHead(
-      "Казка для мене",
-      "Обери друга, місце й настрій — і казка складеться саме для тебе.",
-    ),
+    pageHead("Казка для мене", "Обери друга, місце й настрій — і казка складеться саме для тебе."),
   component: StoryCompanion,
 });
 

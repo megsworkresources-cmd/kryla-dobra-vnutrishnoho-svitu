@@ -16,7 +16,8 @@ it("accepts ordinary gentle story prose", () => {
 
 it("accepts a scraped knee and a storm, which are not harm themes", () => {
   expect(
-    screenStory("Тарас подряпав коліно, але разом із друзями перечекав грозу під старою грушею.").safe,
+    screenStory("Тарас подряпав коліно, але разом із друзями перечекав грозу під старою грушею.")
+      .safe,
   ).toBe(true);
 });
 

@@ -156,9 +156,7 @@ const FEMININE_ONLY = [
 
 /** Whole-word match that understands Cyrillic letters (JS \b does not). */
 const saysWord = (text: string, word: string) =>
-  new RegExp(`(?<![А-Яа-яЇїІіЄєҐґ])${word}(?![А-Яа-яЇїІіЄєҐґ])`).test(
-    text.toLocaleLowerCase("uk"),
-  );
+  new RegExp(`(?<![А-Яа-яЇїІіЄєҐґ])${word}(?![А-Яа-яЇїІіЄєҐґ])`).test(text.toLocaleLowerCase("uk"));
 
 const masculineIn = (text: string) => MASCULINE_ONLY.filter((word) => saysWord(text, word));
 const feminineIn = (text: string) => FEMININE_ONLY.filter((word) => saysWord(text, word));
@@ -188,12 +186,7 @@ describe("Ukrainian count agreement", () => {
   const flower = (n: number) => pluralUk(n, "квітка", "квітки", "квіток");
 
   it("uses the one form for 1, 21, 101 and 1001", () => {
-    expect([1, 21, 101, 1001].map(flower)).toEqual([
-      "квітка",
-      "квітка",
-      "квітка",
-      "квітка",
-    ]);
+    expect([1, 21, 101, 1001].map(flower)).toEqual(["квітка", "квітка", "квітка", "квітка"]);
   });
 
   it("uses the few form for 2–4 and their compounds", () => {
@@ -254,16 +247,11 @@ describe("Ukrainian gender agreement", () => {
 
 describe("counted strings and translations", () => {
   /** The three forms selected by pluralUk for the shared garden. */
-  const AGREED = new Set([
-    "У саду {n} квітка",
-    "У саду {n} квітки",
-    "У саду {n} квіток",
-  ]);
+  const AGREED = new Set(["У саду {n} квітка", "У саду {n} квітки", "У саду {n} квіток"]);
   /** Words after {n} that never agree with the number. */
   const INVARIANT = new Set(["з", "із", "дн", "пропонує"]);
 
-  const nounAfterNumber = (text: string) =>
-    /\{n\}\s+([А-Яа-яЇїІіЄєҐґ’'-]+)/.exec(text)?.[1];
+  const nounAfterNumber = (text: string) => /\{n\}\s+([А-Яа-яЇїІіЄєҐґ’'-]+)/.exec(text)?.[1];
 
   it("routes a noun after {n} through pluralUk", () => {
     const offenders = literals
@@ -281,9 +269,7 @@ describe("counted strings and translations", () => {
     for (const { file, text } of literals) {
       const ukrainian = [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
       if (ukrainian.length === 0) continue;
-      const english = [...tr(text, "en").matchAll(/\{(\w+)\}/g)]
-        .map((match) => match[1])
-        .sort();
+      const english = [...tr(text, "en").matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
       if (english.join(",") !== ukrainian.join(",")) {
         offenders.push(`${file}: “${text}” → “${tr(text, "en")}”`);
       }

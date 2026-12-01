@@ -62,7 +62,8 @@ it("keeps Ukrainian grammar agreeing with every hero, whatever their gender", ()
         const all = [story.title, ...story.scenes.map((s) => s.text), story.closing]
           .join(" ")
           .toLowerCase();
-        for (const word of masculineOnly) expect(all, `${who}/${feeling}: ${word}`).not.toContain(word);
+        for (const word of masculineOnly)
+          expect(all, `${who}/${feeling}: ${word}`).not.toContain(word);
       }
     }
   }
@@ -94,7 +95,10 @@ describe("app-written story variations", () => {
       Array.from({ length: 6 }, (_, variant) => composedStory({ ...base, variant }).title),
     );
     const openings = new Set(
-      Array.from({ length: 6 }, (_, variant) => composedStory({ ...base, variant }).scenes[0]?.text),
+      Array.from(
+        { length: 6 },
+        (_, variant) => composedStory({ ...base, variant }).scenes[0]?.text,
+      ),
     );
     expect(titles.size).toBe(6);
     expect(openings.size).toBe(6);

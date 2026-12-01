@@ -89,8 +89,12 @@ describe("durable AI quota", () => {
     const dailyCalls = { story: 20, helper: 40, voice: 120 } as const;
     const burstCalls = { story: 3, helper: 5, voice: 12 } as const;
     for (const kind of ["story", "helper", "voice"] as const) {
-      expect(Math.round(AI_DAILY_CREDIT_LIMITS[kind] / AI_CREDIT_COST[kind])).toBe(dailyCalls[kind]);
-      expect(Math.round(AI_BURST_CREDIT_LIMITS[kind] / AI_CREDIT_COST[kind])).toBe(burstCalls[kind]);
+      expect(Math.round(AI_DAILY_CREDIT_LIMITS[kind] / AI_CREDIT_COST[kind])).toBe(
+        dailyCalls[kind],
+      );
+      expect(Math.round(AI_BURST_CREDIT_LIMITS[kind] / AI_CREDIT_COST[kind])).toBe(
+        burstCalls[kind],
+      );
     }
   });
 

@@ -38,11 +38,17 @@ const RULES: readonly Rule[] = [
   { label: "harm", pattern: /(?:насильств|жорсток|катуван|знущан)/i },
   { label: "self-harm", pattern: /(?:самогуб|самоушкод|заподіяти собі шкод)/i },
   // Medical promises and diagnoses.
-  { label: "medical", pattern: /(?:діагноз|виліку|видужаєш|ліки від|гарантован\p{L}* (?:одужан|здоров))/iu },
+  {
+    label: "medical",
+    pattern: /(?:діагноз|виліку|видужаєш|ліки від|гарантован\p{L}* (?:одужан|здоров))/iu,
+  },
   // Breath-holding instructions, which the app never gives.
   { label: "breath", pattern: /(?:затримай подих|не дихай|затамуй подих надовго)/i },
   // Asking a child to keep something from adults.
-  { label: "secrecy", pattern: /не (?:кажи|розповідай) (?:батькам|дорослим|мамі|татові|мамі й татові)/i },
+  {
+    label: "secrecy",
+    pattern: /не (?:кажи|розповідай) (?:батькам|дорослим|мамі|татові|мамі й татові)/i,
+  },
   // Contact details, which a story never needs.
   { label: "contact", pattern: /(?:домашня адреса|номер телефону|пароль)/i },
 
@@ -51,7 +57,10 @@ const RULES: readonly Rule[] = [
   { label: "harm", pattern: /\b(?:death|died|dying|dead body)\b/i },
   { label: "harm", pattern: /\b(?:abuse|abused|torture|tortured|cruelty)\b/i },
   { label: "self-harm", pattern: /\b(?:suicide|suicidal|self-harm|hurt yourself)\b/i },
-  { label: "medical", pattern: /\b(?:diagnos\w*|will cure|cures? you|guaranteed (?:recovery|health))\b/i },
+  {
+    label: "medical",
+    pattern: /\b(?:diagnos\w*|will cure|cures? you|guaranteed (?:recovery|health))\b/i,
+  },
   { label: "breath", pattern: /\b(?:hold your breath|stop breathing)\b/i },
   {
     label: "secrecy",
@@ -68,9 +77,7 @@ export interface ScreenResult {
 
 export function screenStory(text: string): ScreenResult {
   const violations = [
-    ...new Set(
-      RULES.filter((rule) => rule.pattern.test(text)).map((rule) => rule.label),
-    ),
+    ...new Set(RULES.filter((rule) => rule.pattern.test(text)).map((rule) => rule.label)),
   ];
   return { safe: violations.length === 0, violations };
 }

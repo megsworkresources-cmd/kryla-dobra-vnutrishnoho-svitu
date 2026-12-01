@@ -478,8 +478,7 @@ export const EXTRAS: Record<string, string> = {
     "Choose a hero, a place and a mood — and a story will take shape for you.",
   "Коли помічник доступний, твої слова надсилаються один раз, щоб підібрати вправу. Застосунок не зберігає твій текст. Інакше підказку підбирає сам застосунок, і слова нікуди не надсилаються.":
     "When the helper is available, your words are sent once to choose an exercise. The app does not keep your text. Otherwise the app chooses the suggestion itself and your words go nowhere.",
-  "Підібрано в застосунку — без надсилання слів.":
-    "Chosen in the app — no words sent.",
+  "Підібрано в застосунку — без надсилання слів.": "Chosen in the app — no words sent.",
   "Живі голоси зараз недоступні": "Natural voices are unavailable right now",
   "Персонажі звучать голосом пристрою, поки живі голоси не повернуться.":
     "Characters speak in the device voice until natural voices return.",
@@ -508,19 +507,16 @@ export const EXTRAS: Record<string, string> = {
     "Here {who} notices: what felt heavy is not so big any more.",
   "{who} ще трохи сидить у тиші, а потім підводиться — спокійно й у своєму темпі.":
     "{who} sits a little longer in the quiet, then gets up — calmly, at their own pace.",
-  "{who} забирає з {place} один теплий спогад.":
-    "{who} takes one warm memory away from {place}.",
+  "{who} забирає з {place} один теплий спогад.": "{who} takes one warm memory away from {place}.",
   "Маленька стежка: {place}": "A little path: {place}",
   "{place} і тихий вогник": "{place} and a quiet little light",
   "Історія, яку {who} забирає додому": "A story {who} takes home",
-  "Тиша була не порожня, а наповнена спокоєм.":
-    "The quiet was not empty; it was full of calm.",
+  "Тиша була не порожня, а наповнена спокоєм.": "The quiet was not empty; it was full of calm.",
   "Іноді сум — це спосіб сказати, що щось було важливе.":
     "Sometimes sadness is a way of saying that something mattered.",
   "Хвилювання не зникає одразу, але поруч із ним дихати трохи легше.":
     "Worry does not vanish at once, but breathing beside it is a little easier.",
-  "Злість можна впізнати й не лякатися її.":
-    "Anger can be recognised without being feared.",
+  "Злість можна впізнати й не лякатися її.": "Anger can be recognised without being feared.",
   "Маленький крок — теж справжня пригода.": "A small step is a real adventure too.",
   "Попереду було стільки всього, що очі розбігалися.":
     "There was so much ahead that the eyes wandered.",
@@ -540,8 +536,7 @@ export const EXTRAS: Record<string, string> = {
     "The path wound between the bushes, and every step was only yours.",
   "Там можна було згорнутися калачиком і нікуди не квапитися.":
     "There you could curl up and hurry nowhere.",
-  "Казка може закінчитися тут — і цього достатньо.":
-    "The story can end here — and that is enough.",
+  "Казка може закінчитися тут — і цього достатньо.": "The story can end here — and that is enough.",
 };
 
 /**

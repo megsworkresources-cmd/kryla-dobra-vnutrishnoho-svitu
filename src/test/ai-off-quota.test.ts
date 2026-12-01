@@ -73,7 +73,12 @@ it("falls back to device speech without charging quota", async () => {
 describe("positive control: a configured key reaches the limiter", () => {
   beforeEach(() => {
     vi.stubEnv("LOVABLE_API_KEY", "test-key");
-    reserveAiCall.mockResolvedValue({ allowed: false, reason: "burst", userUsed: 0, globalUsed: 0 });
+    reserveAiCall.mockResolvedValue({
+      allowed: false,
+      reason: "burst",
+      userUsed: 0,
+      globalUsed: 0,
+    });
   });
 
   it("story asks the limiter once before refusing", async () => {

@@ -92,9 +92,7 @@ function Settings() {
     const update = () => setNoUkrainianVoice(!hasUkrainianVoice());
     update();
     const synth =
-      typeof window !== "undefined" && "speechSynthesis" in window
-        ? window.speechSynthesis
-        : null;
+      typeof window !== "undefined" && "speechSynthesis" in window ? window.speechSynthesis : null;
     synth?.addEventListener?.("voiceschanged", update);
     return () => synth?.removeEventListener?.("voiceschanged", update);
   }, []);
@@ -312,7 +310,9 @@ function Settings() {
             <div className="rounded-2xl bg-secondary px-4 py-3">
               <p className="font-bold">{t("Голос оповідача")}</p>
               <p className="text-sm text-muted-foreground">
-                {t("Кожен персонаж має свій власний голос. Тут обери голос для підказок персонажів.")}
+                {t(
+                  "Кожен персонаж має свій власний голос. Тут обери голос для підказок персонажів.",
+                )}
               </p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {NARRATORS.map(([v, l]) => (

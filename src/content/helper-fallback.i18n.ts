@@ -205,10 +205,7 @@ const DEFAULT: Rule = {
     "Можна побути в тихому місці й нічого не вирішувати. Іноді цього достатньо.",
     "You can stay somewhere quiet and decide nothing at all. Sometimes that is enough.",
   ],
-  why: [
-    "Тихе місце не вимагає від тебе жодних відповідей.",
-    "A quiet place asks nothing of you.",
-  ],
+  why: ["Тихе місце не вимагає від тебе жодних відповідей.", "A quiet place asks nothing of you."],
 };
 
 const CRISIS_RULE: Rule = {
@@ -250,6 +247,8 @@ function build(rule: Rule, lang: Lang): LocalSuggestion {
 
 /** An app-written suggestion that never echoes the child's words and never fails. */
 export function localSuggestion(text: string, lang: Lang = "uk"): LocalSuggestion {
-  const rule = isCrisisText(text) ? CRISIS_RULE : (RULES.find((r) => r.pattern.test(text)) ?? DEFAULT);
+  const rule = isCrisisText(text)
+    ? CRISIS_RULE
+    : (RULES.find((r) => r.pattern.test(text)) ?? DEFAULT);
   return build(rule, lang);
 }

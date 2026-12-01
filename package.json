@@ -14,6 +14,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:e2e:install": "playwright install --with-deps webkit",
+    "test:pwa": "playwright test -c playwright.pwa.config.ts",
+    "test:pwa:install": "playwright install --with-deps chromium",
     "db:drift": "node scripts/schema-drift.mjs",
     "db:drift:write": "node scripts/schema-drift.mjs --write",
     "verify:deploy": "node scripts/verify-deploy.mjs",

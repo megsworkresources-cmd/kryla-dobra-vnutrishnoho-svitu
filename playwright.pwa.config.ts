@@ -1,12 +1,14 @@
 import { defineConfig } from "@playwright/test";
 
 /**
- * The offline worker's update path, in a real browser.
+ * The offline worker, in a real browser, two ways: its update path against two generated
+ * fixtures, and the shipped app against a complete production build.
  *
  * Kept apart from playwright.config.ts on purpose: the film suite runs WebKit against a
  * dev server or the deployed site, where `src/lib/pwa-register.ts` deliberately refuses to
- * register a worker, so an update can never happen there. This suite serves its own two
- * builds on a fixture origin and needs no app server at all.
+ * register a worker, so neither an update nor an offline reopen can happen there. The
+ * fixture test serves its own builds; the production smoke test needs the app server, so
+ * `webServer` below builds and serves one for the whole run.
  *
  *   bunx playwright install chromium
  *   bun run test:pwa
@@ -24,5 +26,16 @@ export default defineConfig({
   use: {
     browserName: "chromium",
     trace: "retain-on-failure",
+    // Only the production smoke test uses this origin; the fixture test binds its own port.
+    baseURL: "http://127.0.0.1:4173",
+  },
+  webServer: {
+    // The real production server for a real build: nothing stands in for /sw.js.
+    command: "bun run build:pwa-test && node .output/server/index.mjs",
+    env: { PORT: "4173", HOST: "127.0.0.1" },
+    url: "http://127.0.0.1:4173",
+    // Never reuse one: an older server would answer with an older build's worker.
+    reuseExistingServer: false,
+    timeout: 300_000,
   },
 });

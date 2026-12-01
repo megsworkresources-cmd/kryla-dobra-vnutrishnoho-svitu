@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import type { Plugin } from "vite";
 
 /** Lovable deploys the resolved client directory (currently dist/client), not .output/public. */
@@ -29,25 +30,85 @@ export async function verifyPwaOutput(output: string) {
   return urls.length;
 }
 
-/** Generate and verify beside the same resolved client files the host actually deploys. */
+/** The etag Nitro records for a public asset: byte length in hex, then a short SHA-1. */
+export function publicAssetEtag(source: Buffer | string) {
+  const bytes = typeof source === "string" ? Buffer.from(source) : source;
+  const hash = createHash("sha1").update(bytes).digest("base64").slice(0, 27);
+  return `"${bytes.byteLength.toString(16)}-${hash}"`;
+}
+
+/**
+ * Nitro inlines a snapshot of the public directory into the server bundle while building it:
+ * every entry records the file's size and etag at that moment, and a request is answered with
+ * the recorded size even though the bytes are read from disk. A worker generated after the
+ * snapshot is therefore served truncated — it imports a Workbox file that no longer exists
+ * and never evaluates. Returns null when the build has no node server bundle to compare.
+ */
+export async function assertServerBundleHasCurrentWorker(clientOutput: string) {
+  const worker = await readFile(join(clientOutput, "sw.js"));
+  let bundle: string;
+  try {
+    bundle = await readFile(join(dirname(clientOutput), "server/index.mjs"), "utf8");
+  } catch {
+    return null;
+  }
+  const entry = bundle.match(/"\/sw\.js":\s*\{([\s\S]*?)\n\t\}/)?.[1];
+  if (!entry) return null;
+  const recordedSize = Number(entry.match(/"size":\s*(\d+)/)?.[1]);
+  const recordedEtag = entry
+    .match(/"etag":\s*"((?:[^"\\]|\\.)*)"/)?.[1]
+    ?.replace(/\\"/g, '"')
+    .replace(/\\\\/g, "\\");
+  const actualEtag = publicAssetEtag(worker);
+  if (recordedSize !== worker.byteLength || recordedEtag !== actualEtag)
+    throw new Error(
+      `The server bundle carries a stale service worker: /sw.js is recorded as ` +
+        `${recordedSize} bytes (${recordedEtag}) but the file is ${worker.byteLength} bytes ` +
+        `(${actualEtag}). Nitro snapshotted the public directory before the worker was generated.`,
+    );
+  return { size: recordedSize, etag: actualEtag };
+}
+
+/**
+ * Generate the worker once the client output is complete, but *before* Nitro snapshots the
+ * public directory into the server bundle. Nitro builds its public-asset manifest lazily while
+ * bundling its own environment, so this hooks that environment's start rather than the end of
+ * the whole build: generating afterwards leaves the server answering `/sw.js` with the shorter
+ * first-pass worker while the real file on disk is already the final one.
+ */
 export function finalizePwa(): Plugin {
+  let clientOutput: string | undefined;
+  let generateSW: (() => Promise<unknown>) | undefined;
+
   return {
     name: "verify-final-pwa-output",
     apply: "build",
     enforce: "post",
+    // One instance across the client, SSR and nitro environments this config builds.
+    sharedDuringBuild: true,
+    configResolved(config) {
+      clientOutput = resolve(config.root, clientOutputDirectory(config));
+      const api = config.plugins.find((plugin) => plugin.name === "vite-plugin-pwa")?.api as
+        { generateSW?: () => Promise<unknown> } | undefined;
+      generateSW = api?.generateSW?.bind(api);
+    },
+    applyToEnvironment: (environment) => environment.name === "nitro",
+    async buildStart() {
+      if (!clientOutput || !generateSW) throw new Error("PWA generation API is unavailable");
+      await generateSW();
+      const count = await verifyPwaOutput(clientOutput);
+      console.info(`[PWA verified] ${count} precached files exist before the server bundles them`);
+    },
     buildApp: {
       order: "post",
-      async handler(builder) {
-        const plugins = builder.config.plugins;
-        const plugin = plugins.find((candidate) => candidate.name === "vite-plugin-pwa");
-        const api = plugin?.api as { generateSW?: () => Promise<unknown> } | undefined;
-        if (!api?.generateSW) throw new Error("PWA generation API is unavailable");
-        await api.generateSW();
-        const output = resolve(builder.config.root, clientOutputDirectory(builder.config));
-        const count = await verifyPwaOutput(output);
-        console.info(
-          `[PWA verified] ${count} precached files exist in the deployable client output`,
-        );
+      // Fails the build if the worker and the snapshot a local production server would use differ.
+      async handler() {
+        if (!clientOutput) return;
+        const served = await assertServerBundleHasCurrentWorker(clientOutput);
+        if (served)
+          console.info(
+            `[PWA served] the server bundle carries the current worker (${served.size} bytes)`,
+          );
       },
     },
   };

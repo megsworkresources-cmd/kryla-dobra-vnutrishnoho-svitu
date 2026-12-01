@@ -48,10 +48,12 @@ jobs:
           retention-days: 7
 
   pwa-update:
-    # The service worker's update path in a real browser: a second build of the worker must
+    # The service worker in a real browser, two ways. A second build of the worker must
     # replace the installed one and reload the open page exactly once, or a phone keeps the
-    # previous deploy's stylesheet. It serves its own two builds on a fixture origin, so it
-    # needs no app server, no project env and no deployed site, and takes about a minute.
+    # previous deploy's stylesheet. And the app that actually ships must install its own
+    # worker, control the page and reopen it with the network off, so the suite also builds
+    # a production bundle and runs its own Nitro node server. No project env and no
+    # deployed site are needed.
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -69,7 +71,7 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Install Chromium and its system libraries
         run: bunx playwright install --with-deps chromium
-      - name: Replace an installed worker and reload the page once
+      - name: Replace an installed worker, then reopen the shipped build offline
         run: bun run test:pwa
       - name: Keep the trace when the upgrade check fails
         if: failure()

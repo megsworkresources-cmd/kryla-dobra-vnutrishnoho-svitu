@@ -40,10 +40,7 @@ describe("readiness report", () => {
   });
 
   it("is not ready, and not reachable, when the probe cannot be made", async () => {
-    const report = await healthReport(
-      env,
-      vi.fn().mockRejectedValue(new Error("network down")),
-    );
+    const report = await healthReport(env, vi.fn().mockRejectedValue(new Error("network down")));
     expect(report.ok).toBe(false);
     expect(report.database.reachable).toBe(false);
     expect(Object.values(report.database.functions)).toEqual([false, false]);
@@ -94,5 +91,28 @@ describe("readiness report", () => {
     expect(report.database.runtimeOverride).toBe(false);
     expect(serialised).not.toContain("publishable-key");
     expect(serialised).not.toContain("provider-key");
+  });
+
+  it("reports a preview deployment and keeps AI off even with a key", async () => {
+    const report = await healthReport({ ...env, vercelEnv: "preview" }, answer(401));
+    expect(report.environment).toBe("preview");
+    expect(report.ai).toEqual({ providerKey: true, enabled: false, offReason: "preview" });
+    expect(report.ok).toBe(false);
+  });
+
+  it("names AI_DISABLED as the reason instead of a missing key", async () => {
+    const report = await healthReport({ ...env, aiDisabled: "1" }, answer(401));
+    expect(report.ai).toEqual({ providerKey: true, enabled: false, offReason: "disabled" });
+    expect(report.ok).toBe(false);
+  });
+
+  it("reports production as available and an unlabelled host as unknown", async () => {
+    const unknown = await healthReport(env, answer(401));
+    expect(unknown.environment).toBe("unknown");
+    expect(unknown.ai).toEqual({ providerKey: true, enabled: true, offReason: null });
+
+    const production = await healthReport({ ...env, vercelEnv: "production" }, answer(401));
+    expect(production.environment).toBe("production");
+    expect(production.ai.enabled).toBe(true);
   });
 });

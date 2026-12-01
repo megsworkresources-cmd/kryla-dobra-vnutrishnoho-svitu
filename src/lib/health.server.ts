@@ -12,12 +12,20 @@
  * may not execute answers 401/403. No argument reaches a real call, and the
  * functions are definer functions whose rejection happens before any write.
  */
+import { aiOffReasonFor, type AiOffReason } from "./ai-key.server";
 import { supabaseProjectUrl, supabasePublishableKey } from "./supabase-env";
 
 export interface HealthReport {
   ok: boolean;
   checkedAt: string;
-  ai: { providerKey: boolean };
+  /** Vercel's own deployment environment; "unknown" when the host sets none. */
+  environment: "production" | "preview" | "development" | "unknown";
+  ai: {
+    providerKey: boolean;
+    /** False on a preview deployment or with AI_DISABLED, even when a key exists. */
+    enabled: boolean;
+    offReason: AiOffReason | null;
+  };
   database: {
     reachable: boolean;
     /** Hostname the app's server actually uses, resolved the same way auth resolves it. */
@@ -50,6 +58,10 @@ interface HealthEnv {
   providerKey?: string | undefined;
   /** A runtime SUPABASE_URL, reported only to explain why it is being ignored. */
   runtimeUrl?: string | undefined;
+  /** Vercel's deployment environment, so a preview cannot look like production. */
+  vercelEnv?: string | undefined;
+  /** The explicit AI off switch, reported as the reason AI is unavailable. */
+  aiDisabled?: string | undefined;
 }
 
 function readEnv(): HealthEnv {
@@ -61,6 +73,8 @@ function readEnv(): HealthEnv {
     supabaseKey: supabasePublishableKey(),
     providerKey: env["LOVABLE_API_KEY"],
     runtimeUrl: env["SUPABASE_URL"],
+    vercelEnv: env["VERCEL_ENV"],
+    aiDisabled: env["AI_DISABLED"],
   };
 }
 
@@ -115,6 +129,17 @@ export async function healthReport(
   }
 
   const providerKey = Boolean(env.providerKey);
+  // The same decision the AI handlers make at request time, so a preview that still
+  // has a key cannot report itself as ready to spend production credits.
+  const offReason = aiOffReasonFor({
+    providerKey: env.providerKey,
+    vercelEnv: env.vercelEnv,
+    disabled: env.aiDisabled,
+  });
+  const environment =
+    env.vercelEnv === "production" || env.vercelEnv === "preview" || env.vercelEnv === "development"
+      ? env.vercelEnv
+      : "unknown";
   const allFunctions = Object.values(functions).every(Boolean);
   const host = (value: string | undefined): string | null => {
     try {
@@ -129,9 +154,10 @@ export async function healthReport(
   return {
     // A stale runtime URL is not a failure: supabase-env.ts already prefers the
     // project this build was created against, which is the one the browser uses.
-    ok: reachable && allFunctions && providerKey,
+    ok: reachable && allFunctions && providerKey && offReason === null,
     checkedAt: new Date().toISOString(),
-    ai: { providerKey },
+    environment,
+    ai: { providerKey, enabled: offReason === null, offReason },
     database: { reachable, project, runtimeProject, runtimeOverride, functions },
   };
 }

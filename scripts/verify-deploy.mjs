@@ -267,8 +267,7 @@ try {
     const origins = [...new Set(urls.filter(Boolean).map((url) => url.origin))];
     const privateLoc = urls.find(
       (url) =>
-        url &&
-        grownUpPaths.some((p) => url.pathname === p || url.pathname.startsWith(`${p}/`)),
+        url && grownUpPaths.some((p) => url.pathname === p || url.pathname.startsWith(`${p}/`)),
     );
     if (!/xml/.test(type)) {
       fail(`sitemap: content-type is ${type || "(missing)"}, expected XML`);
@@ -317,9 +316,7 @@ try {
     } catch {
       sitemapUrl = null;
     }
-    const missing = grownUpPaths.filter(
-      (p) => !new RegExp(`^Disallow: ${p}$`, "m").test(text),
-    );
+    const missing = grownUpPaths.filter((p) => !new RegExp(`^Disallow: ${p}$`, "m").test(text));
     if (!/^text\/plain/.test(type)) {
       fail(`robots.txt: content-type is ${type || "(missing)"}, expected text/plain`);
     } else if (!sitemapUrl) {
@@ -360,6 +357,14 @@ if (values["skip-health"]) {
       const problems = [];
       if (report?.ai?.providerKey !== true) {
         problems.push("LOVABLE_API_KEY is not set on the host");
+      } else if (report?.ai?.enabled === false) {
+        // A key that is present but switched off is a misconfiguration on the
+        // production host: preview deployments and AI_DISABLED must not serve it.
+        problems.push(
+          `AI is switched off on this deployment (${report.ai.offReason ?? "unknown reason"})`,
+        );
+      } else if (report?.environment && report.environment !== "production") {
+        problems.push(`this deployment reports itself as ${report.environment}, not production`);
       }
       if (database.reachable !== true) {
         problems.push("the app cannot reach its database");

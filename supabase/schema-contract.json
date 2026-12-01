@@ -84,6 +84,11 @@
           "type": "timestamp with time zone",
           "nullable": false,
           "default": "now()"
+        },
+        "reviewed_at": {
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "default": null
         }
       },
       "grants": {
@@ -149,6 +154,20 @@
         "delete from public.ai_usage_burst where user_id = uid",
         "delete from public.shared_sunflowers where owner_id = uid",
         "delete from auth.users where id = uid"
+      ]
+    },
+    "public.purge_reviewed_ai_reports(integer)": {
+      "returns": "integer",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "config": ["search_path=\"\""],
+      "grants": { "anon": [], "authenticated": [] },
+      "bodyMustInclude": [
+        "p_retain_days not between 1 and 3650",
+        "reviewed_at is not null",
+        "reviewed_at < now() - make_interval",
+        "delete from public.ai_reports",
+        "get diagnostics removed = row_count"
       ]
     },
     "public.read_shared_sunflowers()": {

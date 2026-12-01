@@ -109,7 +109,7 @@ KPIs: Lighthouse PWA/a11y ≥ 90 on home [M]; 0 P0 device defects; Search Consol
 | AI story | child's 3 choices (character, place, mood) | Lovable AI gateway → Anthropic | provider per its terms | not stored by app | V · [LEGAL] provider processing terms |
 | AI helper | free text typed by child | sent once to Lovable AI gateway → OpenAI | provider | not stored by app | V · **[LEGAL] highest sensitivity** (child free text may contain personal info) |
 | AI voice | app-written lines only | Lovable AI gateway → Google TTS | provider | in-memory cache | V |
-| AI reports | AI output + reporter user id | `ai_reports` | operator | no timer; **survives account deletion until `20261130190000` applies** | V · define retention [LEGAL] |
+| AI reports | AI output + reporter user id + `reviewed_at` (set by the triage owner, no child text) | `ai_reports` | operator | reviewed rows deleted 90 days after review by the daily Report retention job (`purge_reviewed_ai_reports`, `20261201100000`); unreviewed rows are never purged and are flagged instead; deleted with the account (`20261130190000`) | V |
 | Hosting access logs | IP address, browser, page address, time | Vercel and Supabase request logs | Vercel, Supabase, operator | provider default, not set by the app | V · [LEGAL] confirm provider retention |
 | Fonts, music, film | IP address, user agent | same origin (`public/fonts`, `/audio`, `/media/video`) | the app's own host | host access logs | V |
 | Outside links | nothing until an adult taps | other site | that site | that site's policy | V |
@@ -123,7 +123,7 @@ KPIs: Lighthouse PWA/a11y ≥ 90 on home [M]; 0 P0 device defects; Search Consol
 | C2.2 | Legal review of privacy page vs Ukrainian Law "On Personal Data Protection", GDPR (diaspora EU), COPPA (US) | L | **P0** | Written sign-off |
 | C2.3 | Decide whether AI helper is available in pilot/stores; consider adult-only or disabled for Kids-category builds | F, L | **P0** | Decision recorded |
 | C2.4 | Confirm AI provider DPA/terms permit child-adjacent use | L | P0 | Documented |
-| C2.5 | Retention policy for `ai_reports`, AI usage counters, access logs | L, D | P1 | Stated on privacy page (counters 8 d, reports until deletion); provider log retention confirmed [LEGAL] |
+| C2.5 | Retention policy for `ai_reports`, AI usage counters, access logs | L, D | P1 | Stated on privacy page (counters 8 d, reports 90 d after review, enforced by the daily retention job); provider log retention confirmed [LEGAL] |
 | C2.6 | Self-host fonts to remove the Google request on child pages [I] — **done 2026-11-29**: fonts, music and film now ship from `public/` | D | P1 | No third-party font or media request |
 | C2.7 | Safety content: distress keywords in helper text route to calm activity + "tell a trusted adult" + Ukrainian helplines reviewed by UR/psychologist | UR, P, D | P0 | Psychologist approval |
 | C2.8 | Wording audit: no "no data collected", no clinical/therapy claims anywhere | UR, L | P0 | Pass |
@@ -167,19 +167,30 @@ There is no 24/7 on-call at launch. Outside 09:00–21:00 Kyiv a P0 is handled a
 3. **Contain.** If the model itself is unsafe, switch AI off on the host: Vercel environment variable `AI_DISABLED=1` for Production and Preview, redeploy, confirm `ai.enabled:false` on `/health.json`. The app then composes stories locally, the helper answers from the catalogue with its trusted-adult path, and voices use the device. If the harm is in app-written copy or one surface, fix that surface instead; there is no per-surface kill switch (C3.6.6).
 4. **Repair.** Reproduce from the stored output, change the prompt, model or copy, and add a regression test beside `src/test/story-builder.test.ts` / `helper-fallback.test.ts`. Hiding the report button, the AI-off notice or the fallback is never a fix.
 5. **Verify.** `bun run test`, `bun run build`, deploy, `node scripts/verify-deploy.mjs`, then one signed-in story, helper answer and natural voice.
-6. **Record** in the triage log (C3.4).
-7. **Close** with a date, and a line in the launch dashboard when a family can see the change.
+6. **Mark it reviewed.** In the Supabase table editor set `reviewed_at = now()` on the row (`update public.ai_reports set reviewed_at = now() where id = '…';`). The daily Report retention job deletes the row 90 days after that moment; without the mark it is never purged, and the job keeps failing on the backlog.
+7. **Record** in the triage log (C3.4).
+8. **Close** with a date, and a line in the launch dashboard when a family can see the change.
 
 #### C3.4 What to keep
 
 | Record | Where | Keep | Then |
 |---|---|---|---|
-| The `ai_reports` row | `ai_reports` (Supabase) | until resolved **and** 90 days old, or until the adult deletes the account — whichever comes first | delete the row; the log line below is what survives |
+| The `ai_reports` row | `ai_reports` (Supabase) | until reviewed **and** 90 days past `reviewed_at`, or until the adult deletes the account — whichever comes first | set `reviewed_at` when the row is handled; the daily job deletes it 90 days later, so the log line below is what survives. An unreviewed row is never purged and is reported as a failure instead |
 | Triage log line: date, severity, category, action, resolution — no output text, no account id | Restricted folder outside the repository | 24 months | delete |
 | Incident file for a P0 or a data incident: report text, commit, decisions, notifications sent | Same restricted folder, F and L only | 24 months [LEGAL] | delete |
 | Never kept | — | child's typed words (not stored, never requested), child's name, device identifiers, screenshots of a child's screen, the reporter's email outside the account row | — |
 
 `/privacy` now states this 90-day rule in the report section (C3.6.7, shipped 2026-12-01), so the copy and the rule above agree: a report goes when it is reviewed and 90 days old, or with the account, whichever comes first.
+
+**How the 90-day delete actually runs [V] (2026-12-01).** The row carries `reviewed_at`, and `public.purge_reviewed_ai_reports(p_retain_days)` deletes rows whose review finished longer ago than the window. The **Report retention** workflow (`.github/workflows/report-retention.yml`) runs it daily at 04:13 UTC as `postgres`, through the same `SUPABASE_DB_PASSWORD` secret the schema drift check uses, and fails rather than skipping when that secret is missing. The app cannot call the function: `anon` and `authenticated` have no EXECUTE.
+
+What the operator still does by hand:
+
+1. **Apply the migration** `supabase/migrations/20261201100000_ai_report_retention.sql` to project `pahlmmtskmlrhcuevdyc`. Until then the function does not exist, the daily run fails, and the schema drift check reports `reviewed_at` as missing.
+2. **Set `reviewed_at`** on every row handled in C3.3 step 6. The purge never touches a row without it, because an unread report is evidence.
+3. **Read and clear the unreviewed backlog.** A row that has waited longer than 90 days makes the run fail; review it and mark it, or delete it by hand if it has no value.
+4. **Check the daily run.** A red *Report retention* run means the promise is not being kept — either the secret is missing, the migration is not applied, or the backlog needs a person. It opens no issue, so the Actions tab is where it is seen.
+5. **Run it by hand** after a P0 resolution if the evidence must go before the 90-day point: `select public.purge_reviewed_ai_reports(90);` in the SQL editor, after marking the row reviewed.
 
 #### C3.5 Escalation
 

@@ -20,6 +20,7 @@ export type Database = {
           created_at: string
           id: string
           kind: string
+          reviewed_at: string | null
           user_id: string
         }
         Insert: {
@@ -27,6 +28,7 @@ export type Database = {
           created_at?: string
           id?: string
           kind: string
+          reviewed_at?: string | null
           user_id: string
         }
         Update: {
@@ -34,6 +36,7 @@ export type Database = {
           created_at?: string
           id?: string
           kind?: string
+          reviewed_at?: string | null
           user_id?: string
         }
         Relationships: []
@@ -141,6 +144,10 @@ export type Database = {
         Returns: {
           stage: number
         }[]
+      }
+      purge_reviewed_ai_reports: {
+        Args: { p_retain_days: number }
+        Returns: number
       }
       read_shared_sunflowers: {
         Args: never

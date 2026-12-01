@@ -17,7 +17,8 @@
     "db:drift": "node scripts/schema-drift.mjs",
     "db:drift:write": "node scripts/schema-drift.mjs --write",
     "verify:deploy": "node scripts/verify-deploy.mjs",
-    "verify:signups": "node scripts/signup-watch.mjs"
+    "verify:signups": "node scripts/signup-watch.mjs",
+    "purge:reports": "node scripts/purge-reports.mjs"
   },
   "overrides": {
     "rolldown": "1.2.1"

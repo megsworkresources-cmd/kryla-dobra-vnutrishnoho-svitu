@@ -8,6 +8,7 @@ import { CharacterSay } from "@/components/Character";
 import { StoryPreview } from "@/components/StoryPreview";
 import { findActivity } from "@/content/catalog";
 import { localSuggestion } from "@/content/helper-fallback.i18n";
+import { helperReportContent } from "@/content/helper-report";
 import { EMOTIONS } from "@/content/emotions";
 import { askHelper } from "@/lib/suggest.functions";
 import { markDone, useStore, type AgeBand } from "@/lib/store";
@@ -180,7 +181,6 @@ export function Helper() {
                 {t("Додай ще хоча б одну літеру, щоб персонажі зрозуміли.")}
               </p>
             )}
-
           </div>
         )}
         {reply && (
@@ -231,10 +231,8 @@ export function Helper() {
                 </p>
               </div>
             )}
-            {/* Only model output is reportable, and only the chosen activity is named. */}
-            {!reply.local && (
-              <ReportAi kind="helper" content={`activity:${reply.activity} guide:${reply.guide}`} />
-            )}
+            {/* Only model output is reportable; the report carries the model's wording, never the child's words. */}
+            {!reply.local && <ReportAi kind="helper" content={helperReportContent(reply)} />}
             <Btn
               variant="soft"
               onClick={() => {

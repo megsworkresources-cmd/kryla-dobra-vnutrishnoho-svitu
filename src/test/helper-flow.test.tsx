@@ -16,6 +16,8 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 vi.mock("@/lib/suggest.functions", () => ({ askHelper: vi.fn() }));
+const { reportAiAnswer } = vi.hoisted(() => ({ reportAiAnswer: vi.fn() }));
+vi.mock("@/lib/account.functions", () => ({ reportAiAnswer }));
 vi.mock("@/lib/audio", () => ({ sfx: vi.fn() }));
 vi.mock("@/components/Character", () => ({ CharacterSay: () => null }));
 vi.mock("@/components/StoryPreview", () => ({ StoryPreview: () => null }));
@@ -33,6 +35,8 @@ vi.mock("@tanstack/react-router", () => ({
 
 beforeEach(() => {
   vi.mocked(askHelper).mockReset();
+  reportAiAnswer.mockReset();
+  reportAiAnswer.mockResolvedValue({ ok: true });
 });
 afterEach(cleanup);
 
@@ -103,4 +107,31 @@ it("uses the server answer when the helper is available", async () => {
   expect(await screen.findByText(/Чому це може допомогти/)).toBeVisible();
   expect(screen.getByText(/Тому що так\./)).toBeVisible();
   expect(screen.queryByText(/Підібрано в застосунку/)).toBeNull();
+});
+
+it("reports the model's answer for review without the child's words", async () => {
+  vi.mocked(askHelper).mockResolvedValue({
+    ok: true,
+    suggestion: {
+      activity: "clouds-anchor",
+      guide: "solomiya",
+      mood: "calm",
+      feeling: "сум через сварку з татом",
+      reply: "Спробуй подихати разом із хмаринкою.",
+      why: "Повільне дихання допомагає заспокоїтися.",
+    },
+  });
+  render(<Helper />);
+  fireEvent.change(screen.getByRole("textbox"), {
+    target: { value: "мені сумно, бо тато кричить" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Підказати вправу" }));
+  fireEvent.click(await screen.findByRole("button", { name: /повідомити про погану/ }));
+  await vi.waitFor(() => expect(reportAiAnswer).toHaveBeenCalledTimes(1));
+  const { content } = reportAiAnswer.mock.calls[0]?.[0].data as { content: string };
+  expect(content).toContain("activity:clouds-anchor guide:solomiya");
+  expect(content).toContain("Спробуй подихати разом із хмаринкою.");
+  expect(content).toContain("Повільне дихання допомагає заспокоїтися.");
+  expect(content).not.toContain("тато");
+  expect(content).not.toContain("сварку");
 });

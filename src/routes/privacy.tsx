@@ -12,6 +12,9 @@ export const Route = createFileRoute("/privacy")({
   component: Privacy,
 });
 
+const OPERATOR = "Meg S.";
+const CONTACT_EMAIL = "megsworkresources@gmail.com";
+
 const SECTIONS: [string, string][] = [
   [
     "Дані дитини залишаються на пристрої",
@@ -52,6 +55,26 @@ function Privacy() {
   return (
     <Scene title="Політика конфіденційності" back="/settings">
       <div className="space-y-4">
+        <section className="paper-card p-5 text-card-foreground">
+          <h2 className="font-display text-xl font-bold">{t("Хто оператор і як зв’язатися")}</h2>
+          <p className="mt-2 leading-relaxed">
+            {t(
+              "Застосунок «Тихе Місце» веде {operator} — фізична особа в Україні, без реєстрації підприємцем. Це оператор даних, описаних на цій сторінці.",
+              { operator: OPERATOR },
+            )}
+          </p>
+          <p className="mt-2 leading-relaxed">
+            {t(
+              "З питаннями про доступ, виправлення, видалення чи скаргу на відповідь штучного інтелекту пишіть на адресу нижче: це єдина пошта для таких звернень, і її читає автор застосунку. Акаунт дорослого найшвидше видалити на сторінці «Для дорослих».",
+            )}
+          </p>
+          <a
+            className="mt-3 inline-flex min-h-11 items-center font-bold underline underline-offset-4"
+            href={`mailto:${CONTACT_EMAIL}`}
+          >
+            {CONTACT_EMAIL}
+          </a>
+        </section>
         {SECTIONS.map(([h, body]) => (
           <section key={h} className="paper-card p-5 text-card-foreground">
             <h2 className="font-display text-xl font-bold">{t(h)}</h2>

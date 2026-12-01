@@ -44,7 +44,7 @@ Snapshot first taken 2026-11-17; the privacy, AI, deletion, analytics, third-par
 | Sunflower sharing | Adult opt-in; only a coarse stage via `grow_sunflower` RPC (≤1 stage/~20 h); public community garden reads stage projection only | V |
 | AI | Story, helper and natural voice require a signed-in adult, then charge the call against durable Postgres credit limits (`reserve_ai_credit`: per-account five-minute and daily, plus a whole-app daily ceiling) before the model is asked; helper sends child text once, not stored; reports store AI output only (`ai_reports`) | V |
 | Outside links | Garden credit links wrapped in `GrownUpLink` adult check | V |
-| Privacy page | `/privacy` (UA/EN) describes device storage and the offline page cache, no analytics or tracking, Vercel and Supabase access logs, self-hosted fonts/music/film, the adult account (email, password hash, usage counters), named AI models, answer reports and deletion. Missing: controller identity and contact email | V |
+| Privacy page | `/privacy` (UA/EN) describes device storage and the offline page cache, no analytics or tracking, Vercel and Supabase access logs, self-hosted fonts/music/film, the adult account (email, password hash, usage counters), named AI models, answer reports and deletion. Names the controller (Meg S., a private individual in Ukraine, not registered as a business) and the only contact mailbox for data requests (megsworkresources@gmail.com) as a working `mailto:` link | V |
 | Analytics | None: the deployed page loads only the app bundle — no analytics, advertising or tracking script and no tracking cookie. The `__lovableEvents` hooks in `webmcp-telemetry.ts` / `lovable-error-reporting.ts` stay inert without a Lovable-injected script | V |
 | Third parties | Vercel (pages, access logs), Supabase / Lovable Cloud (auth, database), Lovable AI gateway → Anthropic (stories), OpenAI (helper), Google (voice). Fonts, music and film are same-origin files under `public/`, so no third-party font or media host is contacted; outside links open only behind `GrownUpLink` | V |
 | Agent access | OAuth MCP exposing catalog data only; browser WebMCP map-only | V |
@@ -364,7 +364,7 @@ Status values: Not started · In progress · Blocked · Done · Deferred.
 | Pri | Item | Owner | Status | Blocker | Due |
 |---|---|---|---|---|---|
 | P0 | A3/B1 Production domain without old brand | F, D | Not started | domain decision | |
-| P0 | C2.1 Controller + contact on privacy page | F | Not started | contact details | |
+| P0 | C2.1 Controller + contact on privacy page | F | Done | Done 2026-12-01: `/privacy` opens with who runs the app, the contact mailbox as a `mailto:` link and a pointer to the deletion page; copy chosen by the operator, no details invented | |
 | P0 | C3 Safety triage owner named, contact routed, one drill completed | F, D | Not started | named person + contact (C3.6.1–C3.6.3) | |
 | P0 | Apply `20261130190000` delete scope, then restore the wider deletion wording on `/privacy` | D | Done | Applied to `pahlmmtskmlrhcuevdyc` on 2026-11-30 through the Supabase integration; wording restored in the same change | |
 | P0 | Clean up the stale `SUPABASE_URL` on Vercel (`vnfroqbkxvomvgtamnpf.supabase.co`). It is **not** the AI fault: `src/lib/supabase-env.ts` prefers the build-time `pahlmmtskmlrhcuevdyc.supabase.co` project the browser signs in to, and only warns about the runtime value, so auth already uses the right database. Removing it stops the diagnostics from pointing at the wrong cause | D | Not started | Vercel env `SUPABASE_URL` | |

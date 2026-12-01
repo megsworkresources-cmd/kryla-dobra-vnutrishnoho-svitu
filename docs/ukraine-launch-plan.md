@@ -194,7 +194,7 @@ The workflow is kept for the part no job can do: it fails when a report has been
 
 What the operator still does by hand:
 
-1. **Keep both migrations applied** to project `pahlmmtskmlrhcuevdyc`: `20261201100000_ai_report_retention.sql` (column, index, function) and `20261201103000_report_retention_schedule.sql` (the daily pg_cron job). Both were applied on 2026-12-01. A rebuild replays them in order; if a dashboard change drops either, the schema drift check reports it and, for the schedule, the purge simply stops - so re-apply the schedule after any restore that replaces the `cron` schema.
+1. **Keep the retention migrations applied** to project `pahlmmtskmlrhcuevdyc`: `20261201100000_ai_report_retention.sql` (column, index, function), `20261201103000_report_retention_schedule.sql` (the daily pg_cron job), `20261201130000_report_retention_runs.sql` (run record, health view, wrapper) and `20261201150000_report_queue_health.sql` (the queue view). All four were applied on 2026-12-01. A rebuild replays them in order; if a dashboard change drops one, the purge or the two public views stop answering and the checks go red — re-apply the schedule after any restore that replaces the `cron` schema, and keep the `select` grants on `report_retention_health` and `report_queue_health`.
 2. **Set `reviewed_at`** on every row handled in C3.3 step 6. The purge never touches a row without it, because an unread report is evidence.
 3. **Read and clear the unreviewed backlog.** A row that has waited longer than 90 days makes the run fail; review it and mark it, or delete it by hand if it has no value.
 4. **Notice a broken purge without a password.** Every scheduled run is recorded, so the last outcome is one row away:
@@ -207,6 +207,7 @@ What the operator still does by hand:
 
    The *Report retention* workflow runs this check first (`bun run check:retention`, which reads the public view with the publishable key), so a failed run, a missing one, or one older than 36 hours turns the daily run red and opens or updates a `[retention]` issue — still without `SUPABASE_DB_PASSWORD`. If `cron.job_run_details` also shows `failed`, pg_cron could not even record the run; if only `report_retention_runs` shows `failed`, its `error` column says what the purge hit. The workflow's second step reads the review backlog, which needs the secret and passes with a warning annotation when it is missing.
 5. **Run it by hand** after a P0 resolution if the evidence must go before the 90-day point: `select public.purge_reviewed_ai_reports(90);` in the SQL editor, after marking the row reviewed.
+6. **Answer the report issue.** A new report used to sit unseen until someone opened the table. The **Report watch** workflow (`.github/workflows/report-watch.yml`) now checks the queue hourly and keeps one open issue, `[report] A safety report needs review`, while anything is unreviewed — no secret needed, because `public.report_queue_health` is an aggregate view (count and age only) read with the publishable key. Triage as C3.3, set `reviewed_at`, then close the issue: the purge deletes the row 90 days after that moment. The issue never contains report text, only ids, kinds and dates (C3.4 rule).
 
 #### C3.5 Escalation
 

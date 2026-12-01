@@ -1,0 +1,77 @@
+# Tells a person that an AI safety report is waiting (C3.2/C3.3). The app writes the row;
+# nothing else announced it, and the 90-day retention clock only starts when a report is
+# marked reviewed, so an unseen one was kept indefinitely while /privacy implied otherwise.
+#
+# No secret is needed: `public.report_queue_health` is a one-row aggregate view (count and
+# age of the oldest waiting report, no content, no author) and the check reads it with the
+# publishable key the app already ships.
+#
+# The notice is the issue, not a red run: while a report is unreviewed this job stays green
+# and keeps one issue open with the count and the age. An hourly failure would be noise
+# that trains people to ignore the alarm; a failure here means the queue could not be read
+# at all, which is the case worth fixing.
+
+name: Report watch
+
+on:
+  schedule:
+    # Hourly at :23, away from the retention (04:13), sign-up (xx:27) and drift (05:43) runs.
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Use Node.js 22.x
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.x
+          package-manager-cache: false
+      - name: Count reports waiting for review
+        id: queue
+        run: node scripts/report-watch.mjs
+      - name: File or update the triage issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ASSIGNEE: ${{ github.repository_owner }}
+          TITLE: "[report] A safety report needs review"
+          # Assembled by GitHub: a multi-line printf inside run: collapses on the runner.
+          # Report content is never pasted here — ids, kinds and dates only.
+          BODY: |
+            A report from the app needs a person: either one is waiting for review, or the queue could not be read (the run log says which).
+
+            - Waiting: `${{ steps.queue.outputs.unreviewed }}`
+            - Queue: `select * from public.report_queue_health;`
+            - Rows: `select id, kind, created_at from public.ai_reports where reviewed_at is null order by created_at limit 20;`
+            - Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            Triage it as C3.3 describes, then mark it handled in the Supabase dashboard:
+
+            ```sql
+            update public.ai_reports set reviewed_at = now() where id = '<id>';
+            ```
+
+            The daily purge deletes it 90 days after that moment; until it is marked, it is kept and this issue stays open. Close the issue once the queue is empty.
+        run: |
+          waiting="${{ steps.queue.outputs.unreviewed }}"
+          if [ "${{ job.status }}" = "success" ] && { [ -z "$waiting" ] || [ "$waiting" = "0" ]; }; then
+            echo "No report is waiting; nothing to file."
+            exit 0
+          fi
+          existing=$(gh issue list --state open --limit 100 --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n 1)
+          if [ -n "$existing" ]; then
+            echo "Issue #$existing already tracks this report; leaving it open without another comment."
+          else
+            gh issue create --title "$TITLE" --body "$BODY" --assignee "$ASSIGNEE"
+          fi

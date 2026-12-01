@@ -19,7 +19,8 @@
     "verify:deploy": "node scripts/verify-deploy.mjs",
     "verify:signups": "node scripts/signup-watch.mjs",
     "purge:reports": "node scripts/purge-reports.mjs",
-    "check:retention": "node scripts/retention-health.mjs"
+    "check:retention": "node scripts/retention-health.mjs",
+    "check:reports": "node scripts/report-watch.mjs"
   },
   "overrides": {
     "rolldown": "1.2.1"

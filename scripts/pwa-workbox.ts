@@ -4,6 +4,13 @@ import { canCacheNavigation } from "../src/lib/pwa-policy";
 /** The production worker and standalone acceptance harness use identical caching behavior. */
 export function pwaWorkboxOptions(): NonNullable<VitePWAOptions["workbox"]> {
   return {
+    // Take over as soon as a new build installs. Without this the previous worker keeps
+    // controlling an installed phone app, and because a client-side route change never
+    // refetches the document, the old stylesheet stays applied until the app is killed —
+    // which reads as "the deploy did not ship". `pwa-register.ts` reloads the open page
+    // once on takeover so the new HTML and its stylesheet are the ones on screen.
+    skipWaiting: true,
+    clientsClaim: true,
     globPatterns: [
       "**/*.{js,css,png,jpg,jpeg,webp,svg,woff2,mp3}",
       "offline.html",
@@ -19,7 +26,10 @@ export function pwaWorkboxOptions(): NonNullable<VitePWAOptions["workbox"]> {
         options: {
           cacheName: "pages",
           networkTimeoutSeconds: 4,
-          expiration: { maxEntries: 60 },
+          // Cached HTML names the stylesheet of the build that wrote it, so it must not be
+          // kept forever: after the timeout the phone would render the previous deploy's
+          // CSS. Same window as cached media, and a fresh copy replaces it on any online load.
+          expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 30 },
           precacheFallback: { fallbackURL: "/offline.html" },
         },
       },

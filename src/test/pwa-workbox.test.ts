@@ -15,6 +15,16 @@ describe("shared production and browser-harness worker policy", () => {
       false,
     );
   });
+  it("takes over an open app and bounds cached HTML, so a deploy replaces the old stylesheet", () => {
+    const policy = pwaWorkboxOptions();
+    // An installed phone app must not keep the previous worker (and its CSS) in control.
+    expect(policy.skipWaiting).toBe(true);
+    expect(policy.clientsClaim).toBe(true);
+    // Cached HTML names one build's stylesheet, so it may not be kept indefinitely.
+    const maxAgeSeconds = policy.runtimeCaching?.[0]?.options?.expiration?.maxAgeSeconds;
+    expect(typeof maxAgeSeconds).toBe("number");
+    expect(maxAgeSeconds).toBeGreaterThan(0);
+  });
   it("never caches private, account or OAuth navigation paths", () => {
     const matcher = pwaWorkboxOptions().runtimeCaching?.[0]?.urlPattern;
     expect(matcher).toBe(canCacheNavigation);

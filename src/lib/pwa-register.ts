@@ -32,11 +32,41 @@ async function unregisterAppWorker() {
   );
 }
 
+/**
+ * A new worker claims this page as soon as it activates (`clientsClaim`), which fires
+ * `controllerchange`. Reload exactly once then, so the open tab switches to the new
+ * build's HTML and stylesheet instead of keeping the previous deploy's CSS applied until
+ * the app is closed and reopened. A first install has no older build to replace, so it
+ * must not reload the page it just loaded.
+ */
+export function createTakeoverReloader({
+  hadController,
+  reload,
+}: {
+  hadController: boolean;
+  reload: () => void;
+}): () => boolean {
+  let reloaded = false;
+  return () => {
+    if (!hadController || reloaded) return false;
+    reloaded = true;
+    reload();
+    return true;
+  };
+}
+
 export function registerOfflineApp() {
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
   if (refused()) {
     void unregisterAppWorker();
     return;
   }
+  navigator.serviceWorker.addEventListener(
+    "controllerchange",
+    createTakeoverReloader({
+      hadController: Boolean(navigator.serviceWorker.controller),
+      reload: () => window.location.reload(),
+    }),
+  );
   void navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => undefined);
 }

@@ -135,3 +135,30 @@ it("reports the model's answer for review without the child's words", async () =
   expect(content).not.toContain("тато");
   expect(content).not.toContain("сварку");
 });
+
+it("keeps the child's words out of the report when the model repeats them", async () => {
+  vi.mocked(askHelper).mockResolvedValue({
+    ok: true,
+    suggestion: {
+      activity: "clouds-anchor",
+      guide: "solomiya",
+      mood: "calm",
+      feeling: "сум через сварку з татом",
+      reply: "Ти написала: «мені сумно, бо тато кричить». Подихаймо разом.",
+      why: "Повільне дихання допомагає заспокоїтися.",
+    },
+  });
+  render(<Helper />);
+  fireEvent.change(screen.getByRole("textbox"), {
+    target: { value: "мені сумно, бо тато кричить" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Підказати вправу" }));
+  fireEvent.click(await screen.findByRole("button", { name: /повідомити про погану/ }));
+  await vi.waitFor(() => expect(reportAiAnswer).toHaveBeenCalledTimes(1));
+  const { content } = reportAiAnswer.mock.calls[0]?.[0].data as { content: string };
+  expect(content).toContain("activity:clouds-anchor guide:solomiya");
+  expect(content).toContain("[…]");
+  expect(content).toContain("Подихаймо разом.");
+  expect(content).not.toContain("тато");
+  expect(content).not.toContain("кричить");
+});

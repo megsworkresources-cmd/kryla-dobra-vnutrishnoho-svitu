@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { helperReportContent } from "@/content/helper-report";
+import { helperReportContent, withoutChildWords } from "@/content/helper-report";
+
+const childText = "мені сумно, бо тато кричить";
 
 const modelAnswer = {
   activity: "clouds-anchor",
@@ -32,5 +34,32 @@ describe("helper report content", () => {
     const content = helperReportContent(withParaphrase);
     expect(content).not.toContain("сварку");
     expect(content).not.toContain("feeling");
+  });
+
+  it("removes words the model echoed back from the child's request", () => {
+    const content = helperReportContent(
+      {
+        ...modelAnswer,
+        reply: "Ти написала: «мені сумно, бо тато кричить». Спробуй подихати зі мною.",
+        why: "Бо тато кричить — це справді важко.",
+      },
+      childText,
+    );
+    expect(content).not.toContain("тато");
+    expect(content).not.toContain("кричить");
+    expect(content).toContain("[…]");
+    // The model's own wording around the echo is still there to review.
+    expect(content).toContain("Спробуй подихати зі мною.");
+    expect(content).toContain("це справді важко.");
+  });
+
+  it("keeps the model's wording when it does not repeat the request", () => {
+    expect(helperReportContent(modelAnswer, childText)).toBe(helperReportContent(modelAnswer));
+  });
+
+  it("treats a single shared feeling word as vocabulary, not an echo", () => {
+    expect(withoutChildWords("Коли сумно, дихання допомагає.", childText)).toBe(
+      "Коли сумно, дихання допомагає.",
+    );
   });
 });

@@ -136,6 +136,8 @@ Scope: a harmful, frightening or unsafe AI answer; a child disclosing harm throu
 
 **What a report contains today [V].** `ReportAi` is shown to signed-in grown-ups on AI stories and on helper answers. It writes one row to `ai_reports`: `kind` (`story`/`helper`), `content` (≤4000 characters), the reporting account id and `created_at`. A story report stores the title and every scene; a helper report stores the chosen `activity:<id>` and `guide:<character>` plus the model's own `reply` and `why` wording (C3.6.6, shipped 2026-12-01). The model's one-word `feeling` is left out on purpose because it can paraphrase what the child typed, and the child's request is never part of a report. Nothing in the app reads the table: row-level security allows the reporter to INSERT and denies SELECT/UPDATE/DELETE, so the operator is the only reader and reads it in the Supabase dashboard. There is no notification, no read screen and no contact field — a new report is found **only** by looking.
 
+**Residual risk in a helper report [V].** The helper prompt now forbids repeating the child's words in `reply`, `why` or `feeling`, and `helperReportContent` replaces any run of two or more words copied from the request with `[…]` before the row is written (`src/content/helper-report.ts`, guarded by `src/test/helper-report.test.ts` and `src/test/helper-flow.test.tsx`). This is a best-effort backstop, not a guarantee: the model can still paraphrase a name, a place or a detail in its own words, a single shared word is left as ordinary vocabulary, and a re-inflected echo ("тато" → "тата") does not match. So treat every helper report as possibly containing child-derived content: read it only for triage, never paste it into chat, email or a shared document, and delete the row under the 90-day rule in C3.4.
+
 #### C3.1 Who reads `ai_reports`
 
 | Role | Who | Access | Cadence |
@@ -208,7 +210,7 @@ An optional contact field on `ReportAi` would close the "cannot reply to the rep
 | C3.6.3 | Drill once: insert a synthetic report on a test account, find it in the daily read, walk a P1, time each step | F, D | Timings recorded; synthetic row deleted |
 | C3.6.4 | Confirm the helper's crisis path still names a trusted adult and the `/resources` helplines are current | UR, P | Sign-off together with C2.7 |
 | C3.6.5 | Decide whether a new report should notify the owner automatically | F, D | Decision recorded (default: no, daily read) |
-| C3.6.6 | Store the model's helper answer in a helper report, not only the activity id, so the wording can be reviewed later; keep the activity id for local answers, and still never store child text | D | **Done 2026-12-01**: helper reports carry `reply:` and `why:`; app-written answers keep only the activity id and character |
+| C3.6.6 | Store the model's helper answer in a helper report, not only the activity id, so the wording can be reviewed later; keep the activity id for local answers, and still never store child text | D | **Done 2026-12-01**: helper reports carry `reply:` and `why:`; app-written answers keep only the activity id and character; the prompt forbids repeating the child's words and echoed word runs are redacted to `[…]` |
 | C3.6.7 | Add the 90-day report retention sentence to `/privacy` | L, D | Policy and C3.4 agree |
 
 C3.6.6 shipped on 2026-12-01; C3.6.7 is a copy change; the rest are operating decisions.

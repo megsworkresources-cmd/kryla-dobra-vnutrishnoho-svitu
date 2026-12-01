@@ -58,6 +58,8 @@ export function Helper() {
   const [reply, setReply] = useState<Reply | null>(null);
   const request = useRef(0);
   const inFlight = useRef(false);
+  /** The wording actually sent, matched against a report so it cannot carry it. */
+  const asked = useRef("");
   const busy = state === "loading";
 
   useEffect(
@@ -75,6 +77,7 @@ export function Helper() {
       return;
     }
     inFlight.current = true;
+    asked.current = clean;
     const mine = ++request.current;
     sfx("select");
     setState("loading");
@@ -232,7 +235,9 @@ export function Helper() {
               </div>
             )}
             {/* Only model output is reportable; the report carries the model's wording, never the child's words. */}
-            {!reply.local && <ReportAi kind="helper" content={helperReportContent(reply)} />}
+            {!reply.local && (
+              <ReportAi kind="helper" content={helperReportContent(reply, asked.current)} />
+            )}
             <Btn
               variant="soft"
               onClick={() => {

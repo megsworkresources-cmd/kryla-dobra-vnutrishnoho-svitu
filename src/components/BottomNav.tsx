@@ -156,7 +156,7 @@ export function BottomNav({ night }: { night?: boolean | undefined }) {
                     <ChevronLeft className="h-3.5 w-3.5 shrink-0" aria-hidden />
                     {t("Назад")}
                   </span>
-                  <span className="line-clamp-2 min-w-0 text-sm font-bold leading-tight [text-wrap:balance]">
+                  <span className="min-w-0 break-words text-sm font-bold leading-tight [text-wrap:balance]">
                     {t(back.label)}
                   </span>
                 </Link>
@@ -186,7 +186,7 @@ export function BottomNav({ night }: { night?: boolean | undefined }) {
                     {t("Далі")}
                     <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
                   </span>
-                  <span className="line-clamp-2 min-w-0 text-sm font-bold leading-tight [text-wrap:balance]">
+                  <span className="min-w-0 break-words text-sm font-bold leading-tight [text-wrap:balance]">
                     {t(next.label)}
                   </span>
                 </Link>

@@ -34,7 +34,9 @@ const fmtTel = (tel: string) => tel.replace(/^(0800)(\d{3})(\d{3})$/, "$1 $2 $3"
 function Phone({ c, L }: { c: Contact; L: (b: Bi) => string }) {
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-      <span className="min-w-0 flex-1">
+      {/* Full width on phones, so a long organisation name is not squeezed into a
+          sliver beside the call pill; the pill drops to its own line instead. */}
+      <span className="min-w-0 basis-full break-words sm:basis-0 sm:flex-1">
         {L(c.label)}
         {c.note && <span className="text-muted-foreground"> · {L(c.note)}</span>}
       </span>

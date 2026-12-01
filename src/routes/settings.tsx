@@ -372,7 +372,9 @@ function Settings() {
         </Section>
         <Section title={t("Екран")}>
           <p className="font-bold">{t("Розмір тексту")}</p>
-          <div className="flex gap-2">
+          {/* Stacked on phones: at the xl text size three labels do not fit one row
+              at 320px and the longest would spill over its neighbour. */}
+          <div className="flex flex-col gap-2 sm:flex-row">
             {(
               [
                 ["normal", "Звичайний"],

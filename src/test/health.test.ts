@@ -33,10 +33,27 @@ describe("readiness report", () => {
     expect(report.database.functions["delete_my_account"]).toBe(false);
   });
 
-  it("is not ready when the model key is absent", async () => {
+  it("is not ready when the model key is absent, and does not call that the switch", async () => {
     const report = await healthReport({ ...env, providerKey: undefined }, answer(401));
     expect(report.ok).toBe(false);
     expect(report.ai.providerKey).toBe(false);
+    // The distinction a containment check depends on: no key is not AI_DISABLED.
+    expect(report.ai.disabled).toBe(false);
+    expect(report.ai.offReason).toBe("no_key");
+  });
+
+  it("reports the switch even when the key is also missing", async () => {
+    const report = await healthReport(
+      { ...env, providerKey: undefined, aiDisabled: "1" },
+      answer(401),
+    );
+    expect(report.ai).toEqual({
+      providerKey: false,
+      disabled: true,
+      enabled: false,
+      offReason: "disabled",
+    });
+    expect(report.ok).toBe(false);
   });
 
   it("is not ready, and not reachable, when the probe cannot be made", async () => {
@@ -96,20 +113,35 @@ describe("readiness report", () => {
   it("reports a preview deployment and keeps AI off even with a key", async () => {
     const report = await healthReport({ ...env, vercelEnv: "preview" }, answer(401));
     expect(report.environment).toBe("preview");
-    expect(report.ai).toEqual({ providerKey: true, enabled: false, offReason: "preview" });
+    expect(report.ai).toEqual({
+      providerKey: true,
+      disabled: false,
+      enabled: false,
+      offReason: "preview",
+    });
     expect(report.ok).toBe(false);
   });
 
   it("names AI_DISABLED as the reason instead of a missing key", async () => {
     const report = await healthReport({ ...env, aiDisabled: "1" }, answer(401));
-    expect(report.ai).toEqual({ providerKey: true, enabled: false, offReason: "disabled" });
+    expect(report.ai).toEqual({
+      providerKey: true,
+      disabled: true,
+      enabled: false,
+      offReason: "disabled",
+    });
     expect(report.ok).toBe(false);
   });
 
   it("reports production as available and an unlabelled host as unknown", async () => {
     const unknown = await healthReport(env, answer(401));
     expect(unknown.environment).toBe("unknown");
-    expect(unknown.ai).toEqual({ providerKey: true, enabled: true, offReason: null });
+    expect(unknown.ai).toEqual({
+      providerKey: true,
+      disabled: false,
+      enabled: true,
+      offReason: null,
+    });
 
     const production = await healthReport({ ...env, vercelEnv: "production" }, answer(401));
     expect(production.environment).toBe("production");

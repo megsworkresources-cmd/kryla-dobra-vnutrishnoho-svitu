@@ -355,7 +355,11 @@ if (values["skip-health"]) {
       const report = await response.json();
       const database = report?.database ?? {};
       const problems = [];
-      if (report?.ai?.providerKey !== true) {
+      if (report?.ai?.disabled === true) {
+        // The operator's switch wins over a missing key, so name it first: during
+        // containment this is the intended state, not a broken deployment.
+        problems.push("AI_DISABLED is set on this deployment; remove it to restore AI");
+      } else if (report?.ai?.providerKey !== true) {
         problems.push("LOVABLE_API_KEY is not set on the host");
       } else if (report?.ai?.enabled === false) {
         // A key that is present but switched off is a misconfiguration on the

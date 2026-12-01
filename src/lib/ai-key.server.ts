@@ -24,6 +24,16 @@ export function hasAiProviderKey(): boolean {
 }
 
 /**
+ * Whether the operator's kill switch is engaged. "0" and "false" keep a variable
+ * that exists but should not fire readable. Exported so the health endpoint can
+ * report the switch itself, not only the reason it won, and a containment check can
+ * prove the switch works on a host whose model key is also missing.
+ */
+export function aiSwitchEngaged(disabled: string | undefined): boolean {
+  return Boolean(disabled && disabled !== "0" && disabled.toLowerCase() !== "false");
+}
+
+/**
  * Why AI must not be called here, or null when it may be. Kept pure so the health
  * endpoint can report the same decision it would make at request time.
  */
@@ -34,10 +44,9 @@ export function aiOffReasonFor(env: {
 }): AiOffReason | null {
   // Vercel sets VERCEL_ENV itself: "production", "preview" or "development".
   if (env.vercelEnv === "preview") return "preview";
-  // "0" and "false" keep a variable that exists but should not fire readable.
-  if (env.disabled && env.disabled !== "0" && env.disabled.toLowerCase() !== "false") {
-    return "disabled";
-  }
+  // The switch is checked before the key: a host that is both switched off and
+  // missing a key must report the operator's decision, so containment is provable.
+  if (aiSwitchEngaged(env.disabled)) return "disabled";
   if (!env.providerKey) return "no_key";
   return null;
 }

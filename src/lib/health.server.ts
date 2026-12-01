@@ -12,7 +12,7 @@
  * may not execute answers 401/403. No argument reaches a real call, and the
  * functions are definer functions whose rejection happens before any write.
  */
-import { aiOffReasonFor, type AiOffReason } from "./ai-key.server";
+import { aiOffReasonFor, aiSwitchEngaged, type AiOffReason } from "./ai-key.server";
 import { supabaseProjectUrl, supabasePublishableKey } from "./supabase-env";
 
 export interface HealthReport {
@@ -22,6 +22,13 @@ export interface HealthReport {
   environment: "production" | "preview" | "development" | "unknown";
   ai: {
     providerKey: boolean;
+    /**
+     * `AI_DISABLED` itself, independent of the key. `enabled:false` alone proves
+     * nothing: a host that never had a key reports it too. A containment check
+     * asserts this field or `offReason:"disabled"`, not `enabled`. Reported even
+     * when the switch wins over a missing key, so both facts stay visible.
+     */
+    disabled: boolean;
     /** False on a preview deployment or with AI_DISABLED, even when a key exists. */
     enabled: boolean;
     offReason: AiOffReason | null;
@@ -129,6 +136,7 @@ export async function healthReport(
   }
 
   const providerKey = Boolean(env.providerKey);
+  const disabled = aiSwitchEngaged(env.aiDisabled);
   // The same decision the AI handlers make at request time, so a preview that still
   // has a key cannot report itself as ready to spend production credits.
   const offReason = aiOffReasonFor({
@@ -157,7 +165,7 @@ export async function healthReport(
     ok: reachable && allFunctions && providerKey && offReason === null,
     checkedAt: new Date().toISOString(),
     environment,
-    ai: { providerKey, enabled: offReason === null, offReason },
+    ai: { providerKey, disabled, enabled: offReason === null, offReason },
     database: { reachable, project, runtimeProject, runtimeOverride, functions },
   };
 }

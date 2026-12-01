@@ -222,6 +222,27 @@
       "config": ["search_path=public"],
       "grants": { "anon": [], "authenticated": [] },
       "bodyMustInclude": ["on conflict owner_id do update set stage"]
+    },
+    "public.schema_snapshot()": {
+      "returns": "jsonb",
+      "security": "DEFINER",
+      "volatility": "STABLE",
+      "config": ["search_path=\"\""],
+      "grants": { "anon": ["EXECUTE"], "authenticated": ["EXECUTE"] },
+      "bodyMustInclude": [
+        "case when pr.prosecdef then 'DEFINER' else 'INVOKER' end",
+        "from information_schema.role_table_grants g",
+        "from pg_catalog.pg_policies pol",
+        "g.grantee in ('anon', 'authenticated')"
+      ]
+    },
+    "public.signup_counts()": {
+      "returns": "jsonb",
+      "security": "DEFINER",
+      "volatility": "STABLE",
+      "config": ["search_path=\"\""],
+      "grants": { "anon": ["EXECUTE"], "authenticated": ["EXECUTE"] },
+      "bodyMustInclude": ["from auth.users u", "interval '1 hour'", "interval '24 hours'"]
     }
   }
 }

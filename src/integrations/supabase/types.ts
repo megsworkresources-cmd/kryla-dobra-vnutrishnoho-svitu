@@ -193,6 +193,14 @@ export type Database = {
           stage: number
         }[]
       }
+      schema_snapshot: {
+        Args: never
+        Returns: Json
+      }
+      signup_counts: {
+        Args: never
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never

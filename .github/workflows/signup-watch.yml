@@ -5,11 +5,13 @@
 # email confirmation, or closed sign-ups). This check is the alarm that they were
 # not enough, and it also catches a slow drip before the shared AI ceiling is spent.
 #
-# Needs the repository secret SUPABASE_DB_PASSWORD (the same one the schema drift
-# check uses) or SUPABASE_DB_URL. Only creation timestamps in auth.users are read:
-# no addresses, no metadata, no table contents. Until a secret exists the run says
-# it is not configured and passes, so an unfinished setup is never reported as an
-# attack.
+# No secret is needed. Without a connection string the script calls the read-only
+# definer function `public.signup_counts()` with the publishable key committed in
+# `.env.production`. It returns two numbers — accounts created in the last hour and in
+# the last 24 hours — and nothing else: no addresses, no metadata, no rows.
+#
+# A repository secret SUPABASE_DB_PASSWORD or SUPABASE_DB_URL still takes precedence
+# when it exists. Before 2026-12-01 neither existed, so this workflow skipped every run.
 #
 # Thresholds can be tuned without editing this file: repository variables
 # SIGNUP_HOURLY_MAX and SIGNUP_DAILY_MAX (default 20 and 120).
@@ -47,10 +49,12 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Count new accounts
         env:
-          # The short secret the schema drift job already uses; the script builds the URI.
+          # Optional: with either set, the counts are read directly instead.
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-          # Kept for a repository that stores the full URI instead.
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          # The public reader falls back to `.env.production`; these allow an override.
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
           SIGNUP_HOURLY_MAX: ${{ vars.SIGNUP_HOURLY_MAX }}
           SIGNUP_DAILY_MAX: ${{ vars.SIGNUP_DAILY_MAX }}
         run: node scripts/signup-watch.mjs

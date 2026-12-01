@@ -8,10 +8,19 @@
  * should be; this check is what keeps the record honest. It reads the catalogue only —
  * no table contents, no writes (except `--write`, which rewrites the local contract).
  *
- *   SUPABASE_DB_URL='postgresql://...' bun run db:drift
- *   SUPABASE_DB_PASSWORD='...' bun run db:drift          # assembles the pooler URI
- *   SUPABASE_DB_URL='postgresql://...' bun run db:drift --write   # adopt the live schema
- *   node scripts/schema-drift.mjs --url 'postgresql://...' --require
+ * The deployed schema can be read two ways, and the check picks whichever is available:
+ *
+ *   node scripts/schema-drift.mjs                     # public read, no password
+ *   SUPABASE_DB_URL='postgresql://...' bun run db:drift           # direct connection
+ *   SUPABASE_DB_PASSWORD='...' bun run db:drift      # assembles the pooler URI
+ *   node scripts/schema-drift.mjs --write            # adopt the live schema
+ *
+ * Without a connection string it calls the read-only definer function
+ * `public.schema_snapshot()` through PostgREST with the publishable key from the committed
+ * `.env.production` (migration 20261201170000). That function returns exactly the rows the
+ * direct reader selects, so both paths run the same comparison and neither needs a secret.
+ * A full connection string still wins when one is set: it also works offline and on a
+ * database where the function has not been deployed yet.
  *
  * The connection string is read from SUPABASE_DB_URL, LOVABLE_DB_MIGRATION_URL,
  * POSTGRES_URL or DATABASE_URL; when none is set but SUPABASE_DB_PASSWORD is, the
@@ -22,6 +31,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import postgres from "postgres";
 import { diffSchema } from "./schema-drift-core.mjs";
+import { callPublicRpc, hasPublicConfig } from "./public-view.mjs";
 
 // Local values live in .env.local (untracked); .env is kept for older checkouts.
 for (const file of [".env.local", ".env"]) {
@@ -39,7 +49,6 @@ const { values } = parseArgs({
     url: { type: "string" },
     contract: { type: "string", default: CONTRACT_PATH },
     write: { type: "boolean", default: false },
-    require: { type: "boolean", default: false },
     help: { type: "boolean", short: "h", default: false },
   },
 });
@@ -47,11 +56,11 @@ const { values } = parseArgs({
 if (values.help) {
   console.log(
     [
-      "Usage: node scripts/schema-drift.mjs [--require] [--write] [--url <connection string>]",
+      "Usage: node scripts/schema-drift.mjs [--write] [--url <connection string>]",
       "",
-      "  --require  fail (instead of skipping) when no database URL is configured",
       "  --write    replace the contract with what the live database reports",
-      "  --url      connection string; otherwise read from the environment",
+      "  --url      connection string; otherwise read from the environment, or fall back",
+      "             to the public schema_snapshot() function with the publishable key",
       "",
       "Reads only the PostgreSQL catalogue: tables, columns, RLS, policies, grants and",
       "function signatures. Table contents are never read and nothing is modified.",
@@ -90,29 +99,23 @@ const databaseUrl =
   process.env.DATABASE_URL ??
   "";
 
-if (!databaseUrl) {
-  const message = [
-    "No database URL configured, so the deployed schema cannot be compared.",
-    "",
-    "Set the database password (Supabase dashboard → Project Settings → Database →",
-    "Reset database password) and run again — the pooler URI is assembled from it:",
-    "",
-    "  SUPABASE_DB_PASSWORD='...' bun run db:drift",
-    "",
-    "Or set a full URI, which takes precedence:",
-    "",
-    "  SUPABASE_DB_URL='postgresql://...' bun run db:drift",
-    "",
-    "In GitHub Actions, store the password as the repository secret SUPABASE_DB_PASSWORD",
-    "(Settings → Secrets and variables → Actions → the Secrets tab, not Variables). A secret",
-    "stored in an environment only reaches jobs that declare that environment.",
-  ].join("\n");
-  if (values.require) {
-    console.error(`✗ ${message}`);
-    process.exit(1);
-  }
-  console.log(`! ${message}`);
-  process.exit(0);
+if (!databaseUrl && !hasPublicConfig()) {
+  console.error(
+    [
+      "✗ no way to read the deployed schema: no connection string and no publishable key.",
+      "",
+      "The check normally reads public.schema_snapshot() with the publishable key from",
+      ".env.production, so it needs no secret. Either run it from a full checkout, or set:",
+      "",
+      "  SUPABASE_URL=https://<ref>.supabase.co SUPABASE_PUBLISHABLE_KEY=... bun run db:drift",
+      "",
+      "A direct connection still works and takes precedence:",
+      "",
+      "  SUPABASE_DB_PASSWORD='...' bun run db:drift   # assembles the pooler URI",
+      "  SUPABASE_DB_URL='postgresql://...' bun run db:drift",
+    ].join("\n"),
+  );
+  process.exit(1);
 }
 
 const contractPath = path.resolve(values.contract);
@@ -127,68 +130,42 @@ try {
   contract = {};
 }
 
-const sql = postgres(databaseUrl, {
-  max: 1,
-  connect_timeout: 15,
-  // Supabase requires TLS; a local override opts out with ?sslmode=disable.
-  ssl: /sslmode=disable/.test(databaseUrl) ? false : "require",
-  // The direct host is IPv6-only on new projects, so CI reaches the database
-  // through Supavisor, whose default 6543 port is transaction mode. That mode
-  // cannot keep prepared statements between transactions, so send unnamed ones.
-  prepare: false,
-  onnotice: () => {},
-});
+const sql = databaseUrl
+  ? postgres(databaseUrl, {
+      max: 1,
+      connect_timeout: 15,
+      // Supabase requires TLS; a local override opts out with ?sslmode=disable.
+      ssl: /sslmode=disable/.test(databaseUrl) ? false : "require",
+      // The direct host is IPv6-only on new projects, so CI reaches the database
+      // through Supavisor, whose default 6543 port is transaction mode. That mode
+      // cannot keep prepared statements between transactions, so send unnamed ones.
+      prepare: false,
+      onnotice: () => {},
+    })
+  : undefined;
 
-const redact = (text) => String(text).split(databaseUrl).join("<database url>");
+const redact = (text) =>
+  databaseUrl ? String(text).split(databaseUrl).join("<database url>") : String(text);
 
-/** Build the snapshot the contract is compared against. */
-async function readSnapshot() {
-  const tables = await sql`
-    select n.nspname || '.' || c.relname as table_name, c.relrowsecurity as rls
-    from pg_class c
-    join pg_namespace n on n.oid = c.relnamespace
-    where c.relkind = 'r' and n.nspname = 'public'
-    order by 1
-  `;
-  const columns = await sql`
-    select table_name, column_name, data_type, is_nullable, column_default
-    from information_schema.columns
-    where table_schema = 'public'
-    order by table_name, ordinal_position
-  `;
-  const policies = await sql`
-    select tablename, policyname, permissive, roles, cmd, qual, with_check
-    from pg_policies
-    where schemaname = 'public'
-    order by tablename, policyname
-  `;
-  const tableGrants = await sql`
-    select table_name, grantee, privilege_type
-    from information_schema.role_table_grants
-    where table_schema = 'public' and grantee in ('anon', 'authenticated')
-  `;
-  const functions = await sql`
-    select
-      -- Identity arguments keep parameter names on PostgreSQL 17 ("new_stage integer,
-      -- opt_in boolean"), so build the bare signature the contract lists instead.
-      format('%I.%I(%s)', n.nspname, p.proname, replace(oidvectortypes(p.proargtypes), ', ', ',')) as identity,
-      p.proname as name,
-      pg_get_function_result(p.oid) as returns,
-      case when p.prosecdef then 'DEFINER' else 'INVOKER' end as security,
-      case p.provolatile when 'v' then 'VOLATILE' when 's' then 'STABLE' else 'IMMUTABLE' end as volatility,
-      coalesce(p.proconfig, '{}'::text[]) as config,
-      p.prosrc as body
-    from pg_proc p
-    join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'public' and p.prokind = 'f'
-    order by 1
-  `;
-  const functionGrants = await sql`
-    select routine_name, grantee, privilege_type
-    from information_schema.role_routine_grants
-    where routine_schema = 'public' and grantee in ('anon', 'authenticated')
-  `;
+/**
+ * The rows the direct queries select, as the SQL function returns them: six labelled
+ * arrays. Keeping one shape means both readers feed one comparison.
+ *
+ * @typedef {{
+ *   tables: any[],
+ *   columns: any[],
+ *   policies: any[],
+ *   tableGrants: any[],
+ *   functions: any[],
+ *   functionGrants: any[]
+ * }} SnapshotRows
+ */
 
+/**
+ * @param {SnapshotRows} rows
+ * @returns {import("./schema-drift-core.mjs").SchemaSnapshot}
+ */
+function snapshotFromRows({ tables, columns, policies, tableGrants, functions, functionGrants }) {
   /** @type {import("./schema-drift-core.mjs").SchemaSnapshot} */
   const snapshot = { tables: {}, functions: {} };
   const addGrant = (target, role, privilege) => {
@@ -250,6 +227,75 @@ async function readSnapshot() {
   return snapshot;
 }
 
+/** Build the snapshot over a direct connection: the path that works without the RPC. */
+async function readSnapshotDirect(client) {
+  const [tables, columns, policies, tableGrants, functions, functionGrants] = await Promise.all([
+    client`
+      select n.nspname || '.' || c.relname as table_name, c.relrowsecurity as rls
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+      where c.relkind = 'r' and n.nspname = 'public'
+      order by 1
+    `,
+    client`
+      select table_name, column_name, data_type, is_nullable, column_default
+      from information_schema.columns
+      where table_schema = 'public'
+      order by table_name, ordinal_position
+    `,
+    client`
+      select tablename, policyname, permissive, roles, cmd, qual, with_check
+      from pg_policies
+      where schemaname = 'public'
+      order by tablename, policyname
+    `,
+    client`
+      select table_name, grantee, privilege_type
+      from information_schema.role_table_grants
+      where table_schema = 'public' and grantee in ('anon', 'authenticated')
+    `,
+    client`
+      select
+        -- Identity arguments keep parameter names on PostgreSQL 17 ("new_stage integer,
+        -- opt_in boolean"), so build the bare signature the contract lists instead.
+        format('%I.%I(%s)', n.nspname, p.proname, replace(oidvectortypes(p.proargtypes), ', ', ',')) as identity,
+        p.proname as name,
+        pg_get_function_result(p.oid) as returns,
+        case when p.prosecdef then 'DEFINER' else 'INVOKER' end as security,
+        case p.provolatile when 'v' then 'VOLATILE' when 's' then 'STABLE' else 'IMMUTABLE' end as volatility,
+        coalesce(p.proconfig, '{}'::text[]) as config,
+        p.prosrc as body
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.prokind = 'f'
+      order by 1
+    `,
+    client`
+      select routine_name, grantee, privilege_type
+      from information_schema.role_routine_grants
+      where routine_schema = 'public' and grantee in ('anon', 'authenticated')
+    `,
+  ]);
+  return snapshotFromRows({ tables, columns, policies, tableGrants, functions, functionGrants });
+}
+
+/** Build the snapshot from the public RPC: no password, no secret, no direct connection. */
+async function readSnapshotPublic() {
+  const answer = await callPublicRpc("schema_snapshot");
+  if (!answer || typeof answer !== "object") {
+    throw new Error("schema_snapshot() did not answer with an object");
+  }
+  const rows = /** @type {Partial<SnapshotRows>} */ (answer);
+  return snapshotFromRows({
+    tables: rows.tables ?? [],
+    columns: rows.columns ?? [],
+    policies: rows.policies ?? [],
+    tableGrants: rows.tableGrants ?? [],
+    functions: rows.functions ?? [],
+    functionGrants: rows.functionGrants ?? [],
+  });
+}
+
 /** The contract as the live database reports it, keeping the reviewed safety fragments. */
 function contractFromLive(live, previous) {
   const tables = {};
@@ -284,7 +330,7 @@ function contractFromLive(live, previous) {
 }
 
 try {
-  const live = await readSnapshot();
+  const live = sql ? await readSnapshotDirect(sql) : await readSnapshotPublic();
 
   if (values.write) {
     const next = contractFromLive(live, contract);
@@ -316,12 +362,13 @@ try {
   } else {
     console.log(
       `✓ deployed schema matches the contract: ${report.checked.tables} tables, ` +
-        `${report.checked.policies} policies, ${report.checked.functions} functions`,
+        `${report.checked.policies} policies, ${report.checked.functions} functions ` +
+        `(read ${sql ? "over a direct connection" : "through schema_snapshot() with the publishable key"})`,
     );
   }
 } catch (error) {
   console.error(`✗ schema check failed: ${redact(error?.message ?? error)}`);
   process.exitCode = 1;
 } finally {
-  await sql.end({ timeout: 5 });
+  await sql?.end({ timeout: 5 });
 }

@@ -34,16 +34,18 @@ The public schema was first created by hand in the Supabase dashboard, so it is 
 Compare the deployed database with them:
 
 ```sh
-SUPABASE_DB_PASSWORD='…' bun run db:drift
+bun run db:drift          # no secret needed
 ```
 
 The check reads only the PostgreSQL catalogue — no table rows, no writes. It fails on a missing or extra policy, a widened grant, a table taken out of RLS, a changed function signature or `search_path`, or a growth limit that disappeared, and names the exact table, policy or function that differs. When the deployed schema is the one you want, adopt it deliberately and review the diff before committing:
 
 ```sh
-SUPABASE_DB_PASSWORD='…' bun run db:drift --write
+bun run db:drift --write
 ```
 
-`SUPABASE_DB_PASSWORD` is the database password from Supabase → Project Settings → Database (reset it there if it was never recorded). The script assembles the **pooler** URI from it, the project ref and `aws-1-us-east-1.pooler.supabase.com:6543`: this project's direct host resolves to IPv6 only and CI runners have none, so the direct string always times out there, and only the password has to be stored. It sends unnamed statements because the pooler defaults to transaction mode. Set the same value as the repository secret `SUPABASE_DB_PASSWORD` (Settings → Secrets and variables → Actions → **Secrets**, not Variables: a secret stored in an environment only reaches jobs that declare that environment, and one stored in another repository reaches nothing here); the **Schema drift** workflow (`.github/workflows/schema-drift.yml`) runs daily at 05:43 UTC and on demand, and opens or updates an issue when the deployed schema differs. A full `SUPABASE_DB_URL` secret still works and takes precedence. Until either secret exists the run says it is not configured and passes, so an unfinished setup is not reported as drift — the schema has been compared by hand in the meantime.
+**No secret is involved.** Without a connection string the script calls `public.schema_snapshot()` — a read-only definer function from `supabase/migrations/20261201170000_public_read_checks.sql` — through PostgREST with the publishable key committed in `.env.production`, the same key the app ships. It returns exactly the catalogue rows the direct reader selects and never a table row, so the comparison and its messages are identical either way. The **Schema drift** workflow (`.github/workflows/schema-drift.yml`) runs that daily at 05:43 UTC and on demand, and opens or updates a `[schema-drift]` issue when something differs or the schema cannot be read. The **Sign-up watch** (`.github/workflows/signup-watch.yml`, hourly at :27) uses the same path to call `public.signup_counts()`, which returns two numbers — accounts created in the last hour and in the last 24 hours — and nothing else; it files a `[signup-watch]` issue when the volume passes `SIGNUP_HOURLY_MAX` / `SIGNUP_DAILY_MAX` or the counts cannot be read.
+
+Before 2026-12-01 both workflows needed the repository secret `SUPABASE_DB_PASSWORD`, which this repository never had (verified: every environment's secret list and the repository secret list were empty), so they passed without comparing or counting anything. A direct connection still works and takes precedence when one is set: `SUPABASE_DB_PASSWORD` (the password from Supabase → Project Settings → Database, which the script turns into the pooler URI because the direct host is IPv6-only) or a full `SUPABASE_DB_URL`. Use it when the function has not been deployed yet or when you want `--write` to read a database the key cannot see.
 
 CI also runs `src/test/schema-migration-contract.test.ts`, which keeps the migrations, the contract and the generated Supabase types (`src/integrations/supabase/types.ts`) in step without a database connection. Change the migration and the contract together.
 

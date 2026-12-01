@@ -2,13 +2,16 @@
 # supabase/schema-contract.json. The schema was built in the dashboard, so this
 # check is what stops a policy or RPC from being changed without a migration.
 #
-# Needs the repository secret SUPABASE_DB_PASSWORD: the database password from
-# Supabase dashboard → Project Settings → Database. The script assembles the pooler
-# URI from it, because this project's direct host is IPv6-only and runners are IPv4,
-# and because a full URI is long enough that storing one by hand goes wrong. A
-# SUPABASE_DB_URL secret still works and takes precedence. Until one of them exists
-# the run says so in its log and passes, so an unfinished setup is never reported as
-# schema drift.
+# No secret is needed. Without a connection string the script calls the read-only
+# definer function `public.schema_snapshot()` through PostgREST with the publishable
+# key committed in `.env.production` — the same key the app ships. The function returns
+# the catalogue rows it used to read over a connection (tables, columns, RLS, policies,
+# grants, function signatures and bodies), never table contents.
+#
+# A repository secret SUPABASE_DB_PASSWORD (Supabase dashboard → Project Settings →
+# Database) or a full SUPABASE_DB_URL still takes precedence when it exists: that path
+# also works if the function has not been deployed yet. Before 2026-12-01 neither secret
+# existed, so this workflow compared nothing and passed every day.
 
 name: Schema drift
 
@@ -43,10 +46,12 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Compare the deployed schema with the migrations
         env:
-          # The short secret this job is meant to use; the script builds the URI.
+          # Optional: with either set, the check reads the catalogue directly instead.
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-          # Kept for a repository that already stores the full URI.
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          # The public reader falls back to `.env.production`; these allow an override.
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
         run: node scripts/schema-drift.mjs
       - name: Report failure
         if: failure()
@@ -57,12 +62,12 @@ jobs:
           TITLE: "[schema-drift] Deployed schema differs from the migrations"
           # Assembled by GitHub: a multi-line printf inside run: collapses on the runner.
           BODY: |
-            The deployed Supabase schema no longer matches supabase/migrations and supabase/schema-contract.json.
+            The deployed Supabase schema no longer matches supabase/migrations and supabase/schema-contract.json, or the schema could not be read at all.
 
             - Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
             - Trigger: ${{ github.event_name }}
 
-            Open the run log for the exact table, policy, grant or function that differs, then either add the change to a migration or run `bun run db:drift --write` after reviewing the live schema.
+            Open the run log for the exact table, policy, grant or function that differs, then either add the change to a migration or run `bun run db:drift --write` after reviewing the live schema. If the log says the schema could not be read, check that migration `20261201170000` is deployed and that the publishable key still answers.
         run: |
           existing=$(gh issue list --state open --limit 100 --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n 1)
           if [ -n "$existing" ]; then

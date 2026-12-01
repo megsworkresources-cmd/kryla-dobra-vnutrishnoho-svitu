@@ -9,13 +9,15 @@
  * or closed sign-ups). What is left for the app is to notice the wave, which is
  * what this check does.
  *
- *   SUPABASE_DB_PASSWORD='…' bun run verify:signups
+ *   node scripts/signup-watch.mjs                         # public read, no password
+ *   SUPABASE_DB_PASSWORD='…' bun run verify:signups       # direct connection
  *   SUPABASE_DB_URL='postgresql://…' bun run verify:signups
- *   node scripts/signup-watch.mjs --require
  *
- * It counts rows in `auth.users` by creation time and reads nothing else: no
- * emails, no metadata, no table contents. Without a database URL it says it is not
- * configured and passes, so an unfinished setup is not reported as an attack.
+ * Without a connection string it calls the read-only definer function
+ * `public.signup_counts()` with the publishable key from `.env.production` (migration
+ * 20261201170000). That function counts creation timestamps in `auth.users` and returns
+ * two numbers: no addresses, no metadata, no rows. A connection string still takes
+ * precedence when one is set.
  */
 import { parseArgs } from "node:util";
 import postgres from "postgres";
@@ -25,6 +27,7 @@ import {
   signupVerdict,
   threshold,
 } from "./signup-watch-core.mjs";
+import { callPublicRpc, hasPublicConfig } from "./public-view.mjs";
 
 // Local values live in .env.local (untracked); .env is kept for older checkouts.
 for (const file of [".env.local", ".env"]) {
@@ -38,7 +41,6 @@ for (const file of [".env.local", ".env"]) {
 const { values } = parseArgs({
   options: {
     url: { type: "string" },
-    require: { type: "boolean", default: false },
     help: { type: "boolean", short: "h", default: false },
   },
 });
@@ -46,13 +48,13 @@ const { values } = parseArgs({
 if (values.help) {
   console.log(
     [
-      "Usage: node scripts/signup-watch.mjs [--require] [--url <connection string>]",
+      "Usage: node scripts/signup-watch.mjs [--url <connection string>]",
       "",
-      "  --require  fail (instead of skipping) when no database URL is configured",
-      "  --url      connection string; otherwise read from the environment",
+      "  --url      connection string; otherwise read from the environment, or fall back",
+      "             to the public signup_counts() function with the publishable key",
       "",
       "Thresholds: SIGNUP_HOURLY_MAX (default 20) and SIGNUP_DAILY_MAX (default 120).",
-      "Reads only creation timestamps from auth.users; no addresses or metadata.",
+      "Reads only creation counts; no addresses or metadata.",
     ].join("\n"),
   );
   process.exit(0);
@@ -85,39 +87,51 @@ const databaseUrl =
   process.env.POSTGRES_URL ??
   process.env.DATABASE_URL;
 
-if (!databaseUrl) {
-  const message =
-    "Sign-up watch is not configured: set SUPABASE_DB_PASSWORD (or SUPABASE_DB_URL) to count new accounts.";
-  if (values.require) {
-    console.error(message);
-    console.error(
-      "In GitHub Actions it must be a repository secret (Settings → Secrets and variables →" +
-        " Actions → Secrets), not a variable, and not an environment secret: those only reach" +
-        " jobs that declare that environment.",
-    );
-    process.exit(1);
-  }
-  console.log(`${message} Skipping.`);
-  process.exit(0);
+if (!databaseUrl && !hasPublicConfig()) {
+  // Not configured is not evidence of an attack, but it must not pass silently: the
+  // check exists so a wave is seen, and a run that cannot look says so.
+  console.error(
+    "Sign-up watch could not look: no connection string and no publishable key. " +
+      "Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY, or SUPABASE_DB_URL.",
+  );
+  process.exit(1);
 }
 
 const hourlyMax = threshold(process.env.SIGNUP_HOURLY_MAX, DEFAULT_HOURLY_MAX);
 const dailyMax = threshold(process.env.SIGNUP_DAILY_MAX, DEFAULT_DAILY_MAX);
-const sql = postgres(databaseUrl, { max: 1, prepare: false, connect_timeout: 10, ssl: "require" });
+
+/** @returns {Promise<{ lastHour: number, lastDay: number }>} */
+async function readCounts() {
+  if (!databaseUrl) {
+    const answer = await callPublicRpc("signup_counts");
+    const counts = /** @type {{ last_hour?: unknown, last_day?: unknown }} */ (answer ?? {});
+    return { lastHour: Number(counts.last_hour), lastDay: Number(counts.last_day) };
+  }
+
+  const sql = postgres(databaseUrl, {
+    max: 1,
+    prepare: false,
+    connect_timeout: 10,
+    ssl: /sslmode=disable/.test(databaseUrl) ? false : "require",
+  });
+  try {
+    const [row] = await sql`
+      select
+        count(*) filter (where created_at > now() - interval '1 hour')::int as last_hour,
+        count(*) filter (where created_at > now() - interval '24 hours')::int as last_day
+      from auth.users
+    `;
+    return { lastHour: Number(row?.last_hour), lastDay: Number(row?.last_day) };
+  } finally {
+    await sql.end().catch(() => {});
+  }
+}
 
 try {
-  const [row] = await sql`
-    select
-      count(*) filter (where created_at > now() - interval '1 hour')::int as last_hour,
-      count(*) filter (where created_at > now() - interval '24 hours')::int as last_day
-    from auth.users
-  `;
-  await sql.end();
-
-  const lastHour = Number(row?.last_hour);
-  const lastDay = Number(row?.last_day);
+  const { lastHour, lastDay } = await readCounts();
   console.log(
-    `Sign-ups: ${lastHour} in the last hour, ${lastDay} in the last 24 hours (limits ${hourlyMax} / ${dailyMax}).`,
+    `Sign-ups: ${lastHour} in the last hour, ${lastDay} in the last 24 hours (limits ${hourlyMax} / ${dailyMax}), ` +
+      `read ${databaseUrl ? "over a direct connection" : "through signup_counts() with the publishable key"}.`,
   );
 
   const verdict = signupVerdict({ lastHour, lastDay, hourlyMax, dailyMax });
@@ -131,7 +145,6 @@ try {
   );
   process.exit(1);
 } catch (error) {
-  await sql.end().catch(() => {});
   // A count that cannot be read is not evidence of an attack, but it must not pass
   // silently either: the workflow treats a failure as needing a look.
   console.error(`Sign-up watch could not read the counts: ${error.message}`);

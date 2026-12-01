@@ -1,16 +1,15 @@
 # Keeps the promise on /privacy that a report is deleted no later than 90 days after
-# the safety triage owner reviewed it (C3.6.7). The deleting lives in the database
-# function `purge_reviewed_ai_reports`, so the same rule applies whether the job or a
-# person runs it; this workflow is the daily trigger.
+# the safety triage owner reviewed it (C3.6.7). The deleting itself is scheduled in the
+# database with pg_cron (supabase/migrations/20261201103000_report_retention_schedule.sql)
+# and runs every day at 04:13 UTC as `postgres`, so the purge no longer depends on this
+# workflow, its runner or its secret: a missing or rotated password cannot stop it.
 #
-# It needs the repository secret SUPABASE_DB_PASSWORD (the same one the schema drift
-# and sign-up checks use) or a full SUPABASE_DB_URL. `--require` makes a missing
-# secret a failure instead of a silent skip: a retention job that quietly does
-# nothing is worse than a red run.
-#
-# It deletes only rows with a `reviewed_at` older than the window. Unreviewed rows
-# are evidence and are never purged, so the run fails when one has been waiting
-# longer than the window and the backlog is handled by a person.
+# What this workflow does is the part no job can do — fail when a report has been
+# **waiting for review** longer than the window, because unreviewed rows are evidence and
+# are never purged, so that backlog has to reach a person. That check reads the database,
+# so it needs the repository secret SUPABASE_DB_PASSWORD or a full SUPABASE_DB_URL;
+# `--require` makes a missing secret a failure instead of a silent skip, and until it is
+# set this job is red every morning while the purge keeps running.
 
 name: Report retention
 
@@ -42,7 +41,7 @@ jobs:
           package-manager-cache: false
       - name: Install dependencies
         run: bun install --frozen-lockfile
-      - name: Delete reviewed reports older than 90 days
+      - name: Purge reviewed reports and check the review backlog
         env:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
           # Kept for a repository that stores the full URI instead.

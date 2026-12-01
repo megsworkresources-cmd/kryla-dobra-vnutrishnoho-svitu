@@ -109,7 +109,7 @@ KPIs: Lighthouse PWA/a11y ≥ 90 on home [M]; 0 P0 device defects; Search Consol
 | AI story | child's 3 choices (character, place, mood) | Lovable AI gateway → Anthropic | provider per its terms | not stored by app | V · [LEGAL] provider processing terms |
 | AI helper | free text typed by child | sent once to Lovable AI gateway → OpenAI | provider | not stored by app | V · **[LEGAL] highest sensitivity** (child free text may contain personal info) |
 | AI voice | app-written lines only | Lovable AI gateway → Google TTS | provider | in-memory cache | V |
-| AI reports | AI output + reporter user id + `reviewed_at` (set by the triage owner, no child text) | `ai_reports` | operator | reviewed rows deleted 90 days after review by the daily Report retention job (`purge_reviewed_ai_reports`, `20261201100000`); unreviewed rows are never purged and are flagged instead; deleted with the account (`20261130190000`) | V |
+| AI reports | AI output + reporter user id + `reviewed_at` (set by the triage owner, no child text) | `ai_reports` | operator | reviewed rows deleted 90 days after review by the daily pg_cron job (`purge_reviewed_ai_reports`, `20261201100000`, scheduled by `20261201103000`); unreviewed rows are never purged and are flagged instead; deleted with the account (`20261130190000`) | V |
 | Hosting access logs | IP address, browser, page address, time | Vercel and Supabase request logs | Vercel, Supabase, operator | provider default, not set by the app | V · [LEGAL] confirm provider retention |
 | Fonts, music, film | IP address, user agent | same origin (`public/fonts`, `/audio`, `/media/video`) | the app's own host | host access logs | V |
 | Outside links | nothing until an adult taps | other site | that site | that site's policy | V |
@@ -167,7 +167,7 @@ There is no 24/7 on-call at launch. Outside 09:00–21:00 Kyiv a P0 is handled a
 3. **Contain.** If the model itself is unsafe, switch AI off on the host: Vercel environment variable `AI_DISABLED=1` for Production and Preview, redeploy, confirm `ai.enabled:false` on `/health.json`. The app then composes stories locally, the helper answers from the catalogue with its trusted-adult path, and voices use the device. If the harm is in app-written copy or one surface, fix that surface instead; there is no per-surface kill switch (C3.6.6).
 4. **Repair.** Reproduce from the stored output, change the prompt, model or copy, and add a regression test beside `src/test/story-builder.test.ts` / `helper-fallback.test.ts`. Hiding the report button, the AI-off notice or the fallback is never a fix.
 5. **Verify.** `bun run test`, `bun run build`, deploy, `node scripts/verify-deploy.mjs`, then one signed-in story, helper answer and natural voice.
-6. **Mark it reviewed.** In the Supabase table editor set `reviewed_at = now()` on the row (`update public.ai_reports set reviewed_at = now() where id = '…';`). The daily Report retention job deletes the row 90 days after that moment; without the mark it is never purged, and the job keeps failing on the backlog.
+6. **Mark it reviewed.** In the Supabase table editor set `reviewed_at = now()` on the row (`update public.ai_reports set reviewed_at = now() where id = '…';`). The pg_cron job deletes the row 90 days after that moment; without the mark it is never purged, and the *Report retention* workflow keeps failing on the backlog once its secret is set.
 7. **Record** in the triage log (C3.4).
 8. **Close** with a date, and a line in the launch dashboard when a family can see the change.
 
@@ -182,16 +182,27 @@ There is no 24/7 on-call at launch. Outside 09:00–21:00 Kyiv a P0 is handled a
 
 `/privacy` now states this 90-day rule in the report section (C3.6.7, shipped 2026-12-01), so the copy and the rule above agree: a report goes when it is reviewed and 90 days old, or with the account, whichever comes first.
 
-**How the 90-day delete actually runs [V] (2026-12-01).** The row carries `reviewed_at`, and `public.purge_reviewed_ai_reports(p_retain_days)` deletes rows whose review finished longer ago than the window. The **Report retention** workflow (`.github/workflows/report-retention.yml`) runs it daily at 04:13 UTC as `postgres`, through the same `SUPABASE_DB_PASSWORD` secret the schema drift check uses, and fails rather than skipping when that secret is missing. The app cannot call the function: `anon` and `authenticated` have no EXECUTE.
+**How the 90-day delete actually runs [V] (2026-12-01).** The row carries `reviewed_at`, and `public.purge_reviewed_ai_reports(p_retain_days)` deletes rows whose review finished longer ago than the window. The daily trigger now lives inside the database: `pg_cron` (enabled and scheduled by `supabase/migrations/20261201103000_report_retention_schedule.sql`) runs the function every day at 04:13 UTC as `postgres`, so the delete **no longer needs a stored password**, a GitHub runner or a secret of any kind. The app cannot call the function: `anon` and `authenticated` have no EXECUTE.
 
-The secret has to be a **repository** secret (Settings → Secrets and variables → Actions → the Secrets tab, not Variables). A value stored in one of the deployment environments only reaches jobs that declare that environment — `report-retention` and `schema-drift` declare none — so the runner receives an empty `SUPABASE_DB_PASSWORD` and the retention run goes red at 04:13 with "not configured". Verified 2026-12-01: with the value in the wrong place the run failed in under a second and the log showed `SUPABASE_DB_PASSWORD:` with no value, while every environment's secret list was empty.
+This replaced the previous setup, where the only trigger was the **Report retention** workflow with `SUPABASE_DB_PASSWORD`. That secret was never actually present in the repository (verified 2026-12-01: every environment's secret list and the repository secret list were empty, and the runner log showed `SUPABASE_DB_PASSWORD:` with no value), so the promise on `/privacy` had no runner at all and the daily run failed in under a second. Scheduling the purge in the database removes that dependency permanently.
+
+The workflow is kept for the part no job can do: it fails when a report has been **waiting for review** longer than the window. Unreviewed rows are evidence and are never purged, so that backlog is a person's task. That check still needs the database password as the repository secret `SUPABASE_DB_PASSWORD` (Settings → Secrets and variables → Actions → the **Secrets** tab, not Variables: a secret stored in a deployment environment only reaches jobs that declare that environment, and `report-retention` and `schema-drift` declare none). Until it is set, the workflow is red every morning while the purge itself keeps running; the backlog can be read without any secret with the query in duty 4 below.
+
+**Verified with a real scheduled execution, not just a row in `cron.job`:** the job was put on an every-minute schedule, seeded with three synthetic rows, and at 04:10:00 UTC it ran, reported `succeeded` with return message `1 row`, deleted the row reviewed 100 days earlier, and left both the row reviewed 10 days earlier and the never-reviewed row untouched. The rows were then deleted, the table returned to 0 rows, and the job was put back on `13 4 * * *` (`username: postgres`, `database: postgres`, `cron.timezone: GMT`, `active: true`).
 
 What the operator still does by hand:
 
-1. **Apply the migration** `supabase/migrations/20261201100000_ai_report_retention.sql` to project `pahlmmtskmlrhcuevdyc`. Until then the function does not exist, the daily run fails, and the schema drift check reports `reviewed_at` as missing.
+1. **Keep both migrations applied** to project `pahlmmtskmlrhcuevdyc`: `20261201100000_ai_report_retention.sql` (column, index, function) and `20261201103000_report_retention_schedule.sql` (the daily pg_cron job). Both were applied on 2026-12-01. A rebuild replays them in order; if a dashboard change drops either, the schema drift check reports it and, for the schedule, the purge simply stops - so re-apply the schedule after any restore that replaces the `cron` schema.
 2. **Set `reviewed_at`** on every row handled in C3.3 step 6. The purge never touches a row without it, because an unread report is evidence.
 3. **Read and clear the unreviewed backlog.** A row that has waited longer than 90 days makes the run fail; review it and mark it, or delete it by hand if it has no value.
-4. **Check the daily run.** A red *Report retention* run means the promise is not being kept — either the secret is missing, the migration is not applied, or the backlog needs a person. It opens no issue, so the Actions tab is where it is seen.
+4. **Check the daily run.** The purge needs no secret to check it, so read it directly in the SQL editor:
+
+   ```sql
+   select jobname, status, return_message, start_time
+   from cron.job_run_details order by runid desc limit 5;
+   ```
+
+   A `failed` row means the deletion is not happening and the promise is not being kept. Separately, the *Report retention* workflow warns about the review backlog; it opens no issue, so the Actions tab is where that one is seen, and it can only run once `SUPABASE_DB_PASSWORD` exists.
 5. **Run it by hand** after a P0 resolution if the evidence must go before the 90-day point: `select public.purge_reviewed_ai_reports(90);` in the SQL editor, after marking the row reviewed.
 
 #### C3.5 Escalation

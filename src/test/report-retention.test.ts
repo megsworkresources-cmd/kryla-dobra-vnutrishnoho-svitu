@@ -84,4 +84,11 @@ describe("report retention wiring", () => {
     expect(script).toContain("purge_reviewed_ai_reports");
     expect(script).toContain("where reviewed_at is null");
   });
+
+  it("schedules the purge inside the database, so no secret can stop it", () => {
+    expect(migration).toContain("create extension if not exists pg_cron");
+    expect(migration).toMatch(
+      /cron\.schedule\(\s*'purge-reviewed-ai-reports',\s*'13 4 \* \* \*',\s*'select public\.purge_reviewed_ai_reports\(90\)'/,
+    );
+  });
 });

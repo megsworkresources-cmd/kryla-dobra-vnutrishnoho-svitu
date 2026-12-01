@@ -372,9 +372,10 @@ function Settings() {
         </Section>
         <Section title={t("Екран")}>
           <p className="font-bold">{t("Розмір тексту")}</p>
-          {/* Stacked when the row cannot hold three labels: always below 360px, and at
-              the large/xl text sizes on any phone. The row fits above that. */}
-          <div className="flex gap-2 max-[359px]:flex-col max-sm:[[data-text=large]_&]:flex-col max-sm:[[data-text=xl]_&]:flex-col">
+          {/* Stacked by default, so a narrow screen never clips a label; the row
+              returns only from 360px, where three buttons hold «Звичайний». At the
+              large/xl sizes it stays stacked below the sm breakpoint. */}
+          <div className="flex flex-col gap-2 min-[360px]:flex-row max-sm:[[data-text=large]_&]:flex-col max-sm:[[data-text=xl]_&]:flex-col">
             {(
               [
                 ["normal", "Звичайний"],

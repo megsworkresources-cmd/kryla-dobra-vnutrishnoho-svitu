@@ -69,10 +69,12 @@ function Privacy() {
             )}
           </p>
           <a
-            className="mt-3 flex min-h-11 items-center break-words font-bold underline underline-offset-4"
+            className="mt-3 flex min-h-11 items-center font-bold underline underline-offset-4"
             href={`mailto:${CONTACT_EMAIL}`}
           >
-            {CONTACT_EMAIL}
+            {/* overflow-wrap:anywhere lets the one long word break inside the flex item,
+                whose default min-width would otherwise keep it at its full width. */}
+            <span className="min-w-0 [overflow-wrap:anywhere]">{CONTACT_EMAIL}</span>
           </a>
         </section>
         {SECTIONS.map(([h, body]) => (

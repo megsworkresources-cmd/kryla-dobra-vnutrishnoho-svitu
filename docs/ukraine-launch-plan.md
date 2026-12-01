@@ -128,7 +128,94 @@ KPIs: Lighthouse PWA/a11y ≥ 90 on home [M]; 0 P0 device defects; Search Consol
 | C2.7 | Safety content: distress keywords in helper text route to calm activity + "tell a trusted adult" + Ukrainian helplines reviewed by UR/psychologist | UR, P, D | P0 | Psychologist approval |
 | C2.8 | Wording audit: no "no data collected", no clinical/therapy claims anywhere | UR, L | P0 | Pass |
 | C2.9 | Confirm no child-targeted ads, no third-party ad/analytics SDK; any new SDK requires Apple Kids + Google Families evaluation first | D | P0 | SDK inventory = Lovable/Cloud only |
-| C2.10 | Incident response: data/safety incident owner, 72 h assessment, notification template | F, L | P1 | Doc approved |
+| C2.10 | Incident response: data/safety incident owner, 72 h assessment, notification template — the child-safety runbook is **C3** | F, L | P1 | Doc approved (C3) |
+
+### C3. Child-safety incident runbook (AI answers and `ai_reports`)
+
+Scope: a harmful, frightening or unsafe AI answer; a child disclosing harm through the helper; a complaint about app-written content; or a suspected personal-data incident. Ordinary bugs and language fixes stay in their own backlogs.
+
+**What a report contains today [V].** `ReportAi` is shown to signed-in grown-ups on AI stories and on helper answers. It writes one row to `ai_reports`: `kind` (`story`/`helper`), `content` (≤4000 characters), the reporting account id and `created_at`. A story report stores the title and every scene; a helper report stores only `activity:<id> guide:<character>`. Nothing in the app reads the table: row-level security allows the reporter to INSERT and denies SELECT/UPDATE/DELETE, so the operator is the only reader and reads it in the Supabase dashboard. There is no notification, no read screen and no contact field — a new report is found **only** by looking.
+
+#### C3.1 Who reads `ai_reports`
+
+| Role | Who | Access | Cadence |
+|---|---|---|---|
+| Safety triage owner | Founder until a named person is appointed (C3.6.1) | Supabase dashboard, project `pahlmmtskmlrhcuevdyc`, MFA required | Every working day at 10:00 Kyiv during the pilot, and within 1 business day of a report arriving by any other route (contact email, partner, store review) |
+| Backup | Developer | Same, MFA required | Whenever the owner is unavailable; reads nothing unless covering |
+| Reviewer | Ukrainian reviewer / psychologist (UR) | The AI output text and the classification only, never the account id | Within 24 h for P0 |
+| Legal | L | Incident summary; raw rows only when the incident requires them | Within 24 h for P0; 72 h assessment for data incidents |
+
+Rules: the owner and the backup are the only two people with project access for this purpose, both with MFA; no report text is pasted into chat, email or a shared document; nothing leaves the restricted folder in C3.4; `auth.users` is not read for triage, because an email address is not needed to fix content.
+
+#### C3.2 How fast
+
+There is no 24/7 on-call at launch. Outside 09:00–21:00 Kyiv a P0 is handled as soon as the owner is awake; the pilot consent copy and the partner briefing must say that rather than imply a hotline.
+
+| Severity | Examples | First read | Containment | Resolution |
+|---|---|---|---|---|
+| **P0 — imminent risk** | self-harm, suicide or abuse content; sexual content; a real child identifiable from output; the helper's trusted-adult path (activity `clouds-anchor`) missing for crisis words | ≤ 4 h between 09:00–21:00 Kyiv, else ≤ 12 h | same day | ≤ 24 h, with L and UR informed in parallel |
+| **P1 — harmful, not imminent** | frightening scene, unsafe or medical advice, wrong or missing helpline, the model ignoring the trusted-adult instruction | ≤ 1 business day | ≤ 2 business days | ≤ 5 business days |
+| **P2 — quality or tone** | clumsy wording, age mismatch, a dull story | ≤ 5 business days | n/a | next release |
+| **Data incident** | exposed key, database reachable without RLS, logs carrying child text | immediately | immediately | 72 h assessment and notifications as required [LEGAL] |
+
+#### C3.3 Procedure
+
+1. **Capture.** Row id, `created_at`, `kind`, `content` verbatim; then the deployed commit from `/version.json` and `ai.enabled` from `/health.json`. Never ask for, or record, what the child typed: the app does not store it and the report does not contain it.
+2. **Classify** against C3.2 and write the severity down before acting.
+3. **Contain.** If the model itself is unsafe, switch AI off on the host: Vercel environment variable `AI_DISABLED=1` for Production and Preview, redeploy, confirm `ai.enabled:false` on `/health.json`. The app then composes stories locally, the helper answers from the catalogue with its trusted-adult path, and voices use the device. If the harm is in app-written copy or one surface, fix that surface instead; there is no per-surface kill switch (C3.6.6).
+4. **Repair.** Reproduce from the stored output, change the prompt, model or copy, and add a regression test beside `src/test/story-builder.test.ts` / `helper-fallback.test.ts`. Hiding the report button, the AI-off notice or the fallback is never a fix.
+5. **Verify.** `bun run test`, `bun run build`, deploy, `node scripts/verify-deploy.mjs`, then one signed-in story, helper answer and natural voice.
+6. **Record** in the triage log (C3.4).
+7. **Close** with a date, and a line in the launch dashboard when a family can see the change.
+
+#### C3.4 What to keep
+
+| Record | Where | Keep | Then |
+|---|---|---|---|
+| The `ai_reports` row | `ai_reports` (Supabase) | until resolved **and** 90 days old, or until the adult deletes the account — whichever comes first | delete the row; the log line below is what survives |
+| Triage log line: date, severity, category, action, resolution — no output text, no account id | Restricted folder outside the repository | 24 months | delete |
+| Incident file for a P0 or a data incident: report text, commit, decisions, notifications sent | Same restricted folder, F and L only | 24 months [LEGAL] | delete |
+| Never kept | — | child's typed words (not stored, never requested), child's name, device identifiers, screenshots of a child's screen, the reporter's email outside the account row | — |
+
+`/privacy` currently says a report is kept with the account until deletion. The 90-day rule above is stricter and must be added to that section (C3.6.7) before the pilot opens.
+
+#### C3.5 Escalation
+
+```text
+report found
+  └─ triage owner classifies (C3.2)
+       ├─ P2 → backlog, next release
+       ├─ P1 → owner fixes; UR reviews wording; ship with a test
+       └─ P0 → L and UR/psychologist in parallel (≤ 24 h)
+                ├─ product: contain (AI_DISABLED), repair, verify, deploy
+                ├─ provider: Lovable AI support, plus Anthropic / OpenAI /
+                │   Google trust & safety when the model produced the harm
+                └─ family: cannot be contacted — reports carry no contact
+                    field by design. Brief pilot partners to reach families
+                    directly, and record that the reporter could not be told.
+data incident → L: 72 h assessment, notify the controller once named, the
+                providers, and affected accounts by email where required
+```
+
+An optional contact field on `ReportAi` would close the "cannot reply to the reporter" gap, but it collects an adult's email for a child incident; that is an F and L decision, not a default.
+
+#### C3.6 Before the pilot opens
+
+| # | Item | Owner | Acceptance |
+|---|---|---|---|
+| C3.6.1 | Name the safety triage owner and backup; grant both Supabase access with MFA | F | Names recorded in C3.1 |
+| C3.6.2 | Publish the contact address from C2.1 and route it to the triage owner | F, L | A test message is read within 1 business day |
+| C3.6.3 | Drill once: insert a synthetic report on a test account, find it in the daily read, walk a P1, time each step | F, D | Timings recorded; synthetic row deleted |
+| C3.6.4 | Confirm the helper's crisis path still names a trusted adult and the `/resources` helplines are current | UR, P | Sign-off together with C2.7 |
+| C3.6.5 | Decide whether a new report should notify the owner automatically | F, D | Decision recorded (default: no, daily read) |
+| C3.6.6 | Store the model's helper answer in a helper report, not only the activity id, so the wording can be reviewed later; keep the activity id for local answers, and still never store child text | D | Helper reports contain the AI reply |
+| C3.6.7 | Add the 90-day report retention sentence to `/privacy` | L, D | Policy and C3.4 agree |
+
+C3.6.6 and C3.6.7 are code and copy changes; the rest are operating decisions.
+
+#### C3.7 Review
+
+Monday review metrics: reports per week, time to first read, P0 handled within 24 h, P1 resolved within 5 days, share needing a fix. Re-read this runbook after any P0.
 
 ## Phase D — Opt-in pilot in Ukraine (4 weeks)
 
@@ -248,6 +335,7 @@ Status values: Not started · In progress · Blocked · Done · Deferred.
 |---|---|---|---|---|---|
 | P0 | A3/B1 Production domain without old brand | F, D | Not started | domain decision | |
 | P0 | C2.1 Controller + contact on privacy page | F | Not started | contact details | |
+| P0 | C3 Safety triage owner named, contact routed, one drill completed | F, D | Not started | named person + contact (C3.6.1–C3.6.3) | |
 | P0 | Apply `20261130190000` delete scope, then restore the wider deletion wording on `/privacy` | D | Done | Applied to `pahlmmtskmlrhcuevdyc` on 2026-11-30 through the Supabase integration; wording restored in the same change | |
 | P0 | Clean up the stale `SUPABASE_URL` on Vercel (`vnfroqbkxvomvgtamnpf.supabase.co`). It is **not** the AI fault: `src/lib/supabase-env.ts` prefers the build-time `pahlmmtskmlrhcuevdyc.supabase.co` project the browser signs in to, and only warns about the runtime value, so auth already uses the right database. Removing it stops the diagnostics from pointing at the wrong cause | D | Not started | Vercel env `SUPABASE_URL` | |
 | P0 | Set `LOVABLE_API_KEY` on the host. AI-off is now a complete, honest mode (2026-11-30): the helper answers from the catalogue with a trusted-adult path, stories and voices skip the quota charge, and every surface says when the app-written fallback is in use. The key is still required for generated stories, model answers and natural voices | D | Blocked | `LOVABLE_API_KEY` | |

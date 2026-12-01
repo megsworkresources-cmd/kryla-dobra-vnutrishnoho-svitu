@@ -171,7 +171,9 @@ function StoryCompanion() {
                 <legend className="font-display text-xl font-bold">
                   {t("1. Хто буде героєм?")}
                 </legend>
-                <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
+                {/* Cards widen instead of squeezing the name: three across normally,
+                    two when 320px or the xl text size leaves too little room. */}
+                <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(5.25rem,1fr))] gap-2 sm:grid-cols-6">
                   {(Object.keys(CHARACTERS) as CharId[]).map((id) => (
                     <Choice
                       key={id}
@@ -179,14 +181,21 @@ function StoryCompanion() {
                       onClick={() => setWho(id)}
                       label={t("Обрати {n}", { n: t(CHARACTERS[id].name) })}
                     >
-                      <img
-                        loading="lazy"
-                        decoding="async"
-                        src={CHARACTERS[id].image}
-                        alt=""
-                        className="mx-auto h-14 w-14 object-contain"
-                      />
-                      <span className="mt-1 block truncate text-xs">{t(CHARACTERS[id].name)}</span>
+                      {/* Avatar above the name, not beside it: in a 3-column grid the
+                          56px picture left the truncating label as little as 10px wide,
+                          so names showed up as «С…». The label now wraps instead. */}
+                      <span className="flex w-full min-w-0 flex-col items-center">
+                        <img
+                          loading="lazy"
+                          decoding="async"
+                          src={CHARACTERS[id].image}
+                          alt=""
+                          className="h-14 w-14 shrink-0 object-contain"
+                        />
+                        <span className="mt-1 block w-full break-words text-center text-xs leading-tight">
+                          {t(CHARACTERS[id].name)}
+                        </span>
+                      </span>
                     </Choice>
                   ))}
                 </div>

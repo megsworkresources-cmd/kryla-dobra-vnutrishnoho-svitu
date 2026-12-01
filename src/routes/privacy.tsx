@@ -69,7 +69,7 @@ function Privacy() {
             )}
           </p>
           <a
-            className="mt-3 inline-flex min-h-11 items-center font-bold underline underline-offset-4"
+            className="mt-3 flex min-h-11 items-center break-words font-bold underline underline-offset-4"
             href={`mailto:${CONTACT_EMAIL}`}
           >
             {CONTACT_EMAIL}

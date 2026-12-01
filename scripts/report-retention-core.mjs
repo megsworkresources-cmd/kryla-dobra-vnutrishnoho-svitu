@@ -34,12 +34,18 @@ export const HEALTH_MAX_AGE_HOURS = 36;
  * run in `report_retention_runs`, and this decides whether the latest record is good
  * enough. Kept free of I/O so the daily check is testable without a database.
  *
- * @param {{ status?: string, ranAt?: string | Date, now?: Date, maxAgeHours?: number }} [inputs]
+ * `retainDays` is the window the scheduled job actually recorded. The promise on
+ * `/privacy` is 90 days, so a job that quietly purges after 120 would pass a status-only
+ * check while being wrong.
+ *
+ * @param {{ status?: string, ranAt?: string | Date, retainDays?: number | string | null, expectedDays?: number, now?: Date, maxAgeHours?: number }} [inputs]
  * @returns {{ ok: boolean, problems: string[], line: string | null }}
  */
 export function evaluateRetentionHealth({
   status,
   ranAt,
+  retainDays,
+  expectedDays = RETENTION_DAYS,
   now = new Date(),
   maxAgeHours = HEALTH_MAX_AGE_HOURS,
 } = {}) {
@@ -57,6 +63,11 @@ export function evaluateRetentionHealth({
   const ageHours = (now.getTime() - at.getTime()) / 3_600_000;
   const problems = [];
   if (status !== "ok") problems.push(`the last scheduled purge recorded "${status}"`);
+  if (retainDays !== undefined && retainDays !== null && Number(retainDays) !== expectedDays) {
+    problems.push(
+      `the scheduled purge uses a ${Number(retainDays)}-day window but /privacy promises ${expectedDays} days`,
+    );
+  }
   if (ageHours > maxAgeHours) {
     problems.push(
       `the last recorded run is ${Math.floor(ageHours)} h old, more than the ${maxAgeHours} h allowed`,

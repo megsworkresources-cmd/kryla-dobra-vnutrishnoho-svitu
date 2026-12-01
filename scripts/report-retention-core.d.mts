@@ -11,6 +11,8 @@ export interface RetentionHealth {
 export function evaluateRetentionHealth(inputs?: {
   status?: string;
   ranAt?: string | Date;
+  retainDays?: number | string | null;
+  expectedDays?: number;
   now?: Date;
   maxAgeHours?: number;
 }): RetentionHealth;

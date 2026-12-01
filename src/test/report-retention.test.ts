@@ -116,10 +116,11 @@ describe("report retention wiring", () => {
 describe("retention health", () => {
   const now = new Date("2026-12-01T06:00:00.000Z");
 
-  it("accepts a recent run that succeeded", () => {
+  it("accepts a recent run that succeeded on the promised window", () => {
     const verdict = evaluateRetentionHealth({
       status: "ok",
       ranAt: "2026-12-01T04:13:00.000Z",
+      retainDays: 90,
       now,
     });
     expect(verdict.ok).toBe(true);
@@ -149,6 +150,18 @@ describe("retention health", () => {
     const never = evaluateRetentionHealth({ now });
     expect(never.ok).toBe(false);
     expect(never.problems[0]).toContain("never recorded a run");
+  });
+
+  it("fails when the scheduled window is no longer the 90 days /privacy promises", () => {
+    const verdict = evaluateRetentionHealth({
+      status: "ok",
+      ranAt: "2026-12-01T04:13:00.000Z",
+      retainDays: 120,
+      now,
+    });
+    expect(verdict.ok).toBe(false);
+    expect(verdict.problems[0]).toContain("120-day window");
+    expect(verdict.problems[0]).toContain("90 days");
   });
 
   it("fails rather than guessing when the timestamp is unreadable", () => {

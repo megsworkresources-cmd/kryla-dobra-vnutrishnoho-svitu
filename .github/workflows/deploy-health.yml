@@ -60,6 +60,12 @@ jobs:
         # The build writes the commit it came from to /version.json, so this confirms the
         # live site is running the same commit this run checked out.
         run: node scripts/verify-deploy.mjs --expect "${{ github.sha }}"
+      - name: Check the hourly report dispatch
+        # The safety watch no longer relies on GitHub's scheduler: pg_cron job
+        # `report-watch-dispatch` asks for the workflow every hour at :07. A missing
+        # Vault token or a stopped job leaves a waiting report unnoticed, and this is
+        # the check that turns that into a red run instead of silence.
+        run: node scripts/report-watch-dispatch-health.mjs
       - name: Report failure
         # Runs even when checkout or setup failed, using GH_REPO instead of a worktree.
         if: failure()
@@ -72,7 +78,8 @@ jobs:
           # collapses on the runner and the step then died with exit 127 instead of
           # filing the issue.
           BODY: |
-            The production deployment health check failed.
+            A production check failed: either the deployment health check or the hourly
+            report dispatch. The failed step in the run log says which.
 
             - Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
             - Trigger: ${{ github.event_name }}

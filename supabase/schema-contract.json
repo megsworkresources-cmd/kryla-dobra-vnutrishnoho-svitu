@@ -1,6 +1,22 @@
 {
   "$comment": "Expected shape of the deployed public schema. `bun run db:drift` compares the live database against this file and against supabase/migrations/20261127180000_baseline_public_schema.sql, and fails when a policy, grant, column or function has drifted, and also when the database holds a table or function this file does not define, so every deployed object is reproducible from supabase/migrations/. Expressions are compared after normalisation (case, whitespace, parentheses and casts are ignored), so formatting alone is not drift. Only the security-relevant surface is listed: RLS, policies, table grants, function identity/returns/security/search_path/grants, and a few required body fragments of each RPC.",
   "tables": {
+    "public.report_watch_dispatches": {
+      "rls": true,
+      "columns": {
+        "id": { "type": "bigint", "nullable": false, "default": null },
+        "dispatched_at": { "type": "timestamp with time zone", "nullable": false, "default": "now()" },
+        "waiting": { "type": "integer", "nullable": false, "default": null },
+        "status": { "type": "text", "nullable": false, "default": null },
+        "detail": { "type": "text", "nullable": true, "default": null },
+        "request_id": { "type": "bigint", "nullable": true, "default": null }
+      },
+      "grants": {
+        "anon": ["DELETE", "INSERT", "REFERENCES", "SELECT", "TRIGGER", "TRUNCATE", "UPDATE"],
+        "authenticated": ["DELETE", "INSERT", "REFERENCES", "SELECT", "TRIGGER", "TRUNCATE", "UPDATE"]
+      },
+      "policies": {}
+    },
     "public.ai_usage_burst": {
       "rls": true,
       "columns": {
@@ -122,6 +138,20 @@
     }
   },
   "functions": {
+    "public.dispatch_report_watch()": {
+      "returns": "text",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "config": ["search_path=public, net, vault"],
+      "grants": { "anon": [], "authenticated": [] },
+      "bodyMustInclude": [
+        "vault.decrypted_secrets",
+        "net.http_post",
+        "github_report_watch_token",
+        "interval '45 minutes'",
+        "status = 'no_token'"
+      ]
+    },
     "public.reserve_ai_credit(text,numeric,numeric,numeric,numeric)": {
       "returns": "TABLE(allowed boolean, reason text, user_used numeric, global_used numeric)",
       "security": "DEFINER",

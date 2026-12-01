@@ -18,6 +18,10 @@ name: Report watch
 on:
   schedule:
     # Hourly at :23, away from the retention (04:13), sign-up (xx:27) and drift (05:43) runs.
+    # This trigger has never fired here: GitHub runs this repository's crons 12–15 h late,
+    # which an hourly schedule cannot survive. The real hourly trigger is pg_cron job
+    # `report-watch-dispatch` (migration 20261201193000), which dispatches this workflow
+    # when a report is waiting; the schedule stays only as a fallback.
     - cron: "23 * * * *"
   workflow_dispatch:
 

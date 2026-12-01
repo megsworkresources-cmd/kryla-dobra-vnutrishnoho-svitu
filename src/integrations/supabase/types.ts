@@ -140,11 +140,39 @@ export type Database = {
         }
         Relationships: []
       }
+      report_watch_dispatches: {
+        Row: {
+          detail: string | null
+          dispatched_at: string
+          id: number
+          request_id: number | null
+          status: string
+          waiting: number
+        }
+        Insert: {
+          detail?: string | null
+          dispatched_at?: string
+          id?: number
+          request_id?: number | null
+          status: string
+          waiting: number
+        }
+        Update: {
+          detail?: string | null
+          dispatched_at?: string
+          id?: number
+          request_id?: number | null
+          status?: string
+          waiting?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      dispatch_report_watch: { Args: never; Returns: string }
       reserve_ai_credit: {
         Args: {
           p_burst_limit: number

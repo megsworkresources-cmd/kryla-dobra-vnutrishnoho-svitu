@@ -22,7 +22,8 @@
     "verify:signups": "node scripts/signup-watch.mjs",
     "purge:reports": "node scripts/purge-reports.mjs",
     "check:retention": "node scripts/retention-health.mjs",
-    "check:reports": "node scripts/report-watch.mjs"
+    "check:reports": "node scripts/report-watch.mjs",
+    "check:report-dispatch": "node scripts/report-watch-dispatch-health.mjs"
   },
   "overrides": {
     "rolldown": "1.2.1"

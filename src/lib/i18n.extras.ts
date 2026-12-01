@@ -497,6 +497,11 @@ export const EXTRAS: Record<string, string> = {
     "{who} steps into {place}, and the wind brings the smell of rain and grass.",
   "У {place} {who} знаходить тихе місце, де можна просто побути.":
     "In {place}, {who} finds a quiet spot where it is enough to simply be.",
+
+  /* Security check on the caregiver sign-up and recovery forms */
+  "Перевірка безпеки": "Security check",
+  "Дочекайтеся перевірки безпеки й спробуйте ще раз.":
+    "Wait for the security check to finish, then try again.",
   "{who} приходить у {place} з маленьким ліхтариком у руці.":
     "{who} comes to {place} with a little lantern in hand.",
   "Тут {who} помічає: те, що здавалося важким, уже не таке велике.":

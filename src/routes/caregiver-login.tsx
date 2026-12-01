@@ -13,6 +13,8 @@ import {
 } from "@/lib/caregiver-session";
 import { caregiverAuthError, isEmailNotConfirmed } from "@/lib/caregiver-auth-error";
 import { CAREGIVER_PASSWORD_MIN_LENGTH } from "@/lib/caregiver-password";
+import { turnstileSiteKey } from "@/lib/turnstile";
+import { Turnstile } from "@/components/Turnstile";
 
 type Mode = "signin" | "signup" | "forgot";
 
@@ -52,6 +54,9 @@ function CaregiverLogin() {
   const [canResend, setCanResend] = useState(false);
   const [cooldown, setCooldown] = useState(() => resendCooldownLeft());
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  // A CAPTCHA token is single-use, so the widget is remounted after every attempt.
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const [captchaAttempt, setCaptchaAttempt] = useState(0);
 
   const tRef = useRef(t);
   tRef.current = t;
@@ -94,9 +99,28 @@ function CaregiverLogin() {
     };
   }, [navigate, redirect]);
 
+  const siteKey = turnstileSiteKey();
+  // Signing in cannot carry a CAPTCHA token; only the three requests that send mail can.
+  const captchaFor = Boolean(siteKey) && (mode === "signup" || mode === "forgot");
+  const captchaShown = Boolean(siteKey) && (mode === "signup" || mode === "forgot" || canResend);
+
+  const resetCaptcha = () => {
+    if (!siteKey) return;
+    // A used or expired token is worthless, so hand the adult a fresh widget to solve.
+    setCaptcha(null);
+    setCaptchaAttempt((n) => n + 1);
+  };
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy || resending) return;
+    // With a CAPTCHA configured, an account or an email must carry a solved token:
+    // Supabase would reject the request anyway, and a bot that skips the widget must
+    // not get to spend an email send or create a fresh AI allowance.
+    if (captchaFor && !captcha) {
+      setMsg({ kind: "err", text: t("Дочекайтеся перевірки безпеки й спробуйте ще раз.") });
+      return;
+    }
     setBusy(true);
     setCanResend(false);
     setMsg(null);
@@ -111,6 +135,8 @@ function CaregiverLogin() {
           password,
           options: {
             emailRedirectTo: `${window.location.origin}/caregiver-login?redirect=${encodeURIComponent(redirect)}`,
+            // Omitted entirely when no CAPTCHA is configured, so the request is unchanged.
+            ...(captcha ? { captchaToken: captcha } : {}),
           },
         });
         if (error) throw error;
@@ -122,6 +148,7 @@ function CaregiverLogin() {
       } else {
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
           redirectTo: `${window.location.origin}/reset-password`,
+          ...(captcha ? { captchaToken: captcha } : {}),
         });
         if (error) throw error;
         setMsg({ kind: "ok", text: t("Якщо такий акаунт є, ми надіслали лист для зміни пароля.") });
@@ -134,11 +161,16 @@ function CaregiverLogin() {
       });
     } finally {
       setBusy(false);
+      resetCaptcha();
     }
   }
 
   async function resend() {
     if (busy || resending || cooldown > 0 || !email) return;
+    if (siteKey && !captcha) {
+      setMsg({ kind: "err", text: t("Дочекайтеся перевірки безпеки й спробуйте ще раз.") });
+      return;
+    }
     setResending(true);
     setMsg(null);
     try {
@@ -163,6 +195,7 @@ function CaregiverLogin() {
       // Failed attempts count against the quota too, so wait between any attempts.
       setCooldown(startResendCooldown());
       setResending(false);
+      resetCaptcha();
     }
   }
 
@@ -221,6 +254,14 @@ function CaregiverLogin() {
             >
               {msg.text}
             </p>
+          )}
+          {captchaShown && siteKey && (
+            <Turnstile
+              key={captchaAttempt}
+              siteKey={siteKey}
+              label={t("Перевірка безпеки")}
+              onToken={setCaptcha}
+            />
           )}
           {canResend && (
             <Btn

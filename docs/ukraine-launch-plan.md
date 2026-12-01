@@ -179,7 +179,7 @@ There is no 24/7 on-call at launch. Outside 09:00–21:00 Kyiv a P0 is handled a
 | Incident file for a P0 or a data incident: report text, commit, decisions, notifications sent | Same restricted folder, F and L only | 24 months [LEGAL] | delete |
 | Never kept | — | child's typed words (not stored, never requested), child's name, device identifiers, screenshots of a child's screen, the reporter's email outside the account row | — |
 
-`/privacy` currently says a report is kept with the account until deletion. The 90-day rule above is stricter and must be added to that section (C3.6.7) before the pilot opens.
+`/privacy` now states this 90-day rule in the report section (C3.6.7, shipped 2026-12-01), so the copy and the rule above agree: a report goes when it is reviewed and 90 days old, or with the account, whichever comes first.
 
 #### C3.5 Escalation
 
@@ -211,9 +211,9 @@ An optional contact field on `ReportAi` would close the "cannot reply to the rep
 | C3.6.4 | Confirm the helper's crisis path still names a trusted adult and the `/resources` helplines are current | UR, P | Sign-off together with C2.7 |
 | C3.6.5 | Decide whether a new report should notify the owner automatically | F, D | Decision recorded (default: no, daily read) |
 | C3.6.6 | Store the model's helper answer in a helper report, not only the activity id, so the wording can be reviewed later; keep the activity id for local answers, and still never store child text | D | **Done 2026-12-01**: helper reports carry `reply:` and `why:`; app-written answers keep only the activity id and character; the prompt forbids repeating the child's words and echoed word runs are redacted to `[…]` |
-| C3.6.7 | Add the 90-day report retention sentence to `/privacy` | L, D | Policy and C3.4 agree |
+| C3.6.7 | Add the 90-day report retention sentence to `/privacy` | L, D | **Done 2026-12-01**: `/privacy` names the 90-day rule in Ukrainian and English, and C3.4 agrees |
 
-C3.6.6 shipped on 2026-12-01; C3.6.7 is a copy change; the rest are operating decisions.
+C3.6.6 and C3.6.7 shipped on 2026-12-01; the rest are operating decisions.
 
 #### C3.7 Review
 

@@ -2,8 +2,10 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  HEALTH_MAX_AGE_HOURS,
   MAX_RETENTION_DAYS,
   RETENTION_DAYS,
+  evaluateRetentionHealth,
   retainDays,
   retentionSummary,
 } from "../../scripts/report-retention-core.mjs";
@@ -95,5 +97,63 @@ describe("report retention wiring", () => {
     expect(migration).toMatch(
       /cron\.schedule\(\s*'purge-reviewed-ai-reports',\s*'13 4 \* \* \*',\s*'select public\.purge_reviewed_ai_reports\(90\)'/,
     );
+  });
+
+  it("records each run so a silent failure can be noticed", () => {
+    expect(migration).toContain("create table if not exists public.report_retention_runs");
+    expect(migration).toContain("create or replace function public.run_report_retention");
+    expect(migration).toMatch(/exception when others/i);
+    expect(migration).toMatch(
+      /cron\.schedule\(\s*'purge-reviewed-ai-reports',\s*'13 4 \* \* \*',\s*'select public\.run_report_retention\(90\)'/,
+    );
+    // The run history is not public: only the status view is, and only through a grant.
+    expect(migration).toContain("revoke all on public.report_retention_runs from anon");
+    expect(migration).toContain("grant select on public.report_retention_health to anon");
+    expect(workflow).toContain("node scripts/retention-health.mjs");
+  });
+});
+
+describe("retention health", () => {
+  const now = new Date("2026-12-01T06:00:00.000Z");
+
+  it("accepts a recent run that succeeded", () => {
+    const verdict = evaluateRetentionHealth({
+      status: "ok",
+      ranAt: "2026-12-01T04:13:00.000Z",
+      now,
+    });
+    expect(verdict.ok).toBe(true);
+    expect(verdict.problems).toEqual([]);
+    expect(verdict.line).toBe("Last scheduled purge: ok at 2026-12-01T04:13:00.000Z.");
+  });
+
+  it("fails when the last run recorded a failure", () => {
+    const verdict = evaluateRetentionHealth({
+      status: "failed",
+      ranAt: "2026-12-01T04:13:00.000Z",
+      now,
+    });
+    expect(verdict.ok).toBe(false);
+    expect(verdict.problems[0]).toContain('recorded "failed"');
+  });
+
+  it("fails when the job has not run inside the window, and when it never ran", () => {
+    const stale = evaluateRetentionHealth({
+      status: "ok",
+      ranAt: "2026-11-29T04:13:00.000Z",
+      now,
+    });
+    expect(stale.ok).toBe(false);
+    expect(stale.problems[0]).toContain(String(HEALTH_MAX_AGE_HOURS));
+
+    const never = evaluateRetentionHealth({ now });
+    expect(never.ok).toBe(false);
+    expect(never.problems[0]).toContain("never recorded a run");
+  });
+
+  it("fails rather than guessing when the timestamp is unreadable", () => {
+    const verdict = evaluateRetentionHealth({ status: "ok", ranAt: "not a date", now });
+    expect(verdict.ok).toBe(false);
+    expect(verdict.problems[0]).toContain("unreadable timestamp");
   });
 });

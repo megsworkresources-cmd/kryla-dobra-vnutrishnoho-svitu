@@ -1,5 +1,19 @@
 export const RETENTION_DAYS: number;
 export const MAX_RETENTION_DAYS: number;
+export const HEALTH_MAX_AGE_HOURS: number;
+
+export interface RetentionHealth {
+  ok: boolean;
+  problems: string[];
+  line: string | null;
+}
+
+export function evaluateRetentionHealth(inputs?: {
+  status?: string;
+  ranAt?: string | Date;
+  now?: Date;
+  maxAgeHours?: number;
+}): RetentionHealth;
 
 export interface RetentionSummary {
   ok: boolean;

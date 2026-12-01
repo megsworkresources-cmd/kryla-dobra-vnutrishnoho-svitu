@@ -22,6 +22,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 jobs:
   purge:
@@ -42,6 +43,11 @@ jobs:
           package-manager-cache: false
       - name: Install dependencies
         run: bun install --frozen-lockfile
+      - name: Check the last scheduled purge
+        # No secret needed: this reads `report_retention_health`, a view that exposes only
+        # the last run's status and time, with the publishable key the app already ships.
+        # It is what notices a pg_cron failure that would otherwise be silent.
+        run: node scripts/retention-health.mjs
       - name: Check the review backlog
         env:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -50,3 +56,27 @@ jobs:
           # Optional override, e.g. a shorter window during a pilot.
           REPORT_RETENTION_DAYS: ${{ vars.REPORT_RETENTION_DAYS }}
         run: node scripts/purge-reports.mjs
+      - name: Report failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ASSIGNEE: ${{ github.repository_owner }}
+          TITLE: "[retention] The scheduled report purge is failing"
+          # Assembled by GitHub: a multi-line printf inside run: collapses on the runner.
+          BODY: |
+            The scheduled 90-day report purge looks broken, or a report has waited too long for review.
+
+            - Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+            - Last recorded run: `select * from public.report_retention_health;`
+            - Recent runs: `select status, ran_at, deleted, unreviewed, error from public.report_retention_runs order by ran_at desc limit 10;`
+            - Whether the job runs at all: `select jobname, status, return_message, start_time from cron.job_run_details order by runid desc limit 5;`
+
+            A `failed` row in `cron.job_run_details` means pg_cron could not even record the run; a `failed` row in `report_retention_runs` means the purge itself errored, and its `error` column says why. Close this issue once a run records `ok` again.
+        run: |
+          existing=$(gh issue list --state open --limit 100 --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n 1)
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$BODY"
+          else
+            gh issue create --title "$TITLE" --body "$BODY" --assignee "$ASSIGNEE"
+          fi

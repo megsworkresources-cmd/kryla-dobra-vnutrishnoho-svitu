@@ -23,6 +23,53 @@ export function retainDays(value, fallback = RETENTION_DAYS) {
 }
 
 /**
+ * How stale a recorded run may be before the daily job is presumed dead. The job runs
+ * every day at 04:13 UTC, so a run that is older than this did not happen at all.
+ */
+export const HEALTH_MAX_AGE_HOURS = 36;
+
+/**
+ * Whether the last recorded purge run looks healthy. The purge is scheduled inside the
+ * database with pg_cron, so a failure has no runner to turn red: the job records each
+ * run in `report_retention_runs`, and this decides whether the latest record is good
+ * enough. Kept free of I/O so the daily check is testable without a database.
+ *
+ * @param {{ status?: string, ranAt?: string | Date, now?: Date, maxAgeHours?: number }} [inputs]
+ * @returns {{ ok: boolean, problems: string[], line: string | null }}
+ */
+export function evaluateRetentionHealth({
+  status,
+  ranAt,
+  now = new Date(),
+  maxAgeHours = HEALTH_MAX_AGE_HOURS,
+} = {}) {
+  if (!status || !ranAt) {
+    return { ok: false, problems: ["the scheduled purge has never recorded a run"], line: null };
+  }
+  const at = ranAt instanceof Date ? ranAt : new Date(ranAt);
+  if (Number.isNaN(at.getTime())) {
+    return {
+      ok: false,
+      problems: [`the last run has an unreadable timestamp (${String(ranAt)})`],
+      line: null,
+    };
+  }
+  const ageHours = (now.getTime() - at.getTime()) / 3_600_000;
+  const problems = [];
+  if (status !== "ok") problems.push(`the last scheduled purge recorded "${status}"`);
+  if (ageHours > maxAgeHours) {
+    problems.push(
+      `the last recorded run is ${Math.floor(ageHours)} h old, more than the ${maxAgeHours} h allowed`,
+    );
+  }
+  return {
+    ok: problems.length === 0,
+    problems,
+    line: `Last scheduled purge: ${status} at ${at.toISOString()}.`,
+  };
+}
+
+/**
  * What the run deleted, and whether anything is waiting too long for a person.
  * Unreviewed rows are never deleted — they are evidence — so an old one is a
  * failure of the run, not something the purge can quietly clean up.

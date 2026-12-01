@@ -184,6 +184,8 @@ There is no 24/7 on-call at launch. Outside 09:00–21:00 Kyiv a P0 is handled a
 
 **How the 90-day delete actually runs [V] (2026-12-01).** The row carries `reviewed_at`, and `public.purge_reviewed_ai_reports(p_retain_days)` deletes rows whose review finished longer ago than the window. The daily trigger now lives inside the database: `pg_cron` (enabled and scheduled by `supabase/migrations/20261201103000_report_retention_schedule.sql`) runs the function every day at 04:13 UTC as `postgres`, so the delete **no longer needs a stored password**, a GitHub runner or a secret of any kind. The app cannot call the function: `anon` and `authenticated` have no EXECUTE.
 
+Since 2026-12-01 the job calls the wrapper `public.run_report_retention(90)` instead of the purge directly: it runs the deletion, catches any error, and writes the outcome — status, time, deleted count, unreviewed backlog and error text — to `public.report_retention_runs` (migration `20261201130000_report_retention_runs.sql`). That is what makes the silent case impossible to miss, because the narrow view `public.report_retention_health` exposes the last run's status and time to anyone holding the publishable key, and `bun run check:retention` turns it into a red run and an issue. The table itself stays closed: `anon` and `authenticated` have no grant on it, and its rows carry no report content.
+
 This replaced the previous setup, where the only trigger was the **Report retention** workflow with `SUPABASE_DB_PASSWORD`. That secret was never actually present in the repository (verified 2026-12-01: every environment's secret list and the repository secret list were empty, and the runner log showed `SUPABASE_DB_PASSWORD:` with no value), so the promise on `/privacy` had no runner at all and the daily run failed in under a second. Scheduling the purge in the database removes that dependency permanently.
 
 The workflow is kept for the part no job can do: it fails when a report has been **waiting for review** longer than the window. Unreviewed rows are evidence and are never purged, so that backlog is a person's task. That check still needs the database password as the repository secret `SUPABASE_DB_PASSWORD` (Settings → Secrets and variables → Actions → the **Secrets** tab, not Variables: a secret stored in a deployment environment only reaches jobs that declare that environment, and `report-retention` and `schema-drift` declare none). Until it is set, the workflow passes each morning with a warning annotation while the purge itself keeps running — a missing secret no longer turns the daily run red, because the delete it used to perform now happens inside the database. The backlog can be read without any secret with the query in duty 4 below.
@@ -195,14 +197,15 @@ What the operator still does by hand:
 1. **Keep both migrations applied** to project `pahlmmtskmlrhcuevdyc`: `20261201100000_ai_report_retention.sql` (column, index, function) and `20261201103000_report_retention_schedule.sql` (the daily pg_cron job). Both were applied on 2026-12-01. A rebuild replays them in order; if a dashboard change drops either, the schema drift check reports it and, for the schedule, the purge simply stops - so re-apply the schedule after any restore that replaces the `cron` schema.
 2. **Set `reviewed_at`** on every row handled in C3.3 step 6. The purge never touches a row without it, because an unread report is evidence.
 3. **Read and clear the unreviewed backlog.** A row that has waited longer than 90 days makes the run fail; review it and mark it, or delete it by hand if it has no value.
-4. **Check the daily run.** The purge needs no secret to check it, so read it directly in the SQL editor:
+4. **Notice a broken purge without a password.** Every scheduled run is recorded, so the last outcome is one row away:
 
    ```sql
-   select jobname, status, return_message, start_time
-   from cron.job_run_details order by runid desc limit 5;
+   select * from public.report_retention_health;   -- last run: status, time, window
+   select status, ran_at, deleted, unreviewed, error
+   from public.report_retention_runs order by ran_at desc limit 10;   -- what each run did, and why it failed
    ```
 
-   A `failed` row means the deletion is not happening and the promise is not being kept. Separately, the *Report retention* workflow checks the same backlog and fails when a report has waited longer than the window; it opens no issue, so the Actions tab is where that one is seen. Without `SUPABASE_DB_PASSWORD` it passes with a warning annotation instead of failing, so the query above is the check that always works.
+   The *Report retention* workflow runs this check first (`bun run check:retention`, which reads the public view with the publishable key), so a failed run, a missing one, or one older than 36 hours turns the daily run red and opens or updates a `[retention]` issue — still without `SUPABASE_DB_PASSWORD`. If `cron.job_run_details` also shows `failed`, pg_cron could not even record the run; if only `report_retention_runs` shows `failed`, its `error` column says what the purge hit. The workflow's second step reads the review backlog, which needs the secret and passes with a warning annotation when it is missing.
 5. **Run it by hand** after a P0 resolution if the evidence must go before the 90-day point: `select public.purge_reviewed_ai_reports(90);` in the SQL editor, after marking the row reviewed.
 
 #### C3.5 Escalation

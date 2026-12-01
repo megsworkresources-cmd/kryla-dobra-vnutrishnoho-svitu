@@ -107,6 +107,39 @@ export type Database = {
         }
         Relationships: []
       }
+      report_retention_runs: {
+        Row: {
+          deleted: number | null
+          error: string | null
+          id: string
+          oldest_unreviewed_days: number | null
+          ran_at: string
+          retain_days: number
+          status: string
+          unreviewed: number | null
+        }
+        Insert: {
+          deleted?: number | null
+          error?: string | null
+          id?: string
+          oldest_unreviewed_days?: number | null
+          ran_at?: string
+          retain_days: number
+          status: string
+          unreviewed?: number | null
+        }
+        Update: {
+          deleted?: number | null
+          error?: string | null
+          id?: string
+          oldest_unreviewed_days?: number | null
+          ran_at?: string
+          retain_days?: number
+          status?: string
+          unreviewed?: number | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -148,6 +181,10 @@ export type Database = {
       purge_reviewed_ai_reports: {
         Args: { p_retain_days: number }
         Returns: number
+      }
+      run_report_retention: {
+        Args: { p_retain_days: number }
+        Returns: string
       }
       read_shared_sunflowers: {
         Args: never

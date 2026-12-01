@@ -120,9 +120,7 @@ const EN: Record<string, string> = {
     "We serve fonts, music and video from our own storage, so third-party font, music or video services receive no requests from the device. Links to other sites open only after a grown-up taps them, and that site's privacy policy applies from then on.",
   "Що Тихе Місце зберігає, що ніколи не надсилає і як видалити акаунт дорослого.":
     "What Quiet Place stores, what it never sends, and how to delete a grown-up account.",
-  "Хто оператор і як зв’язатися": "Who runs the app, and how to reach them",
-  "Застосунок «Тихе Місце» веде {operator} — фізична особа в Україні, без реєстрації підприємцем. Це оператор даних, описаних на цій сторінці.":
-    "Quiet Place is run by {operator}, a private individual in Ukraine, not registered as a business. That person is the controller of the data described on this page.",
+  "Як зв’язатися щодо даних": "How to get in touch about your data",
   "З питаннями про доступ, виправлення, видалення чи скаргу на відповідь штучного інтелекту пишіть на адресу нижче: це єдина пошта для таких звернень, і її читає автор застосунку. Акаунт дорослого найшвидше видалити на сторінці «Для дорослих».":
     "For access, correction, deletion or a complaint about an AI reply, write to the address below: it is the only mailbox for such requests, and the app's author reads it. The quickest way to delete a grown-up account is the “For grown-ups” page.",
   "Дані дитини залишаються на пристрої": "A child's data stays on the device",

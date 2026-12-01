@@ -12,7 +12,6 @@ export const Route = createFileRoute("/privacy")({
   component: Privacy,
 });
 
-const OPERATOR = "Meg S.";
 const CONTACT_EMAIL = "megsworkresources@gmail.com";
 // Rendered in two parts so a narrow screen breaks the address at the "@"
 // rather than in the middle of the mailbox name.
@@ -59,13 +58,7 @@ function Privacy() {
     <Scene title="Політика конфіденційності" back="/settings">
       <div className="space-y-4">
         <section className="paper-card p-5 text-card-foreground">
-          <h2 className="font-display text-xl font-bold">{t("Хто оператор і як зв’язатися")}</h2>
-          <p className="mt-2 leading-relaxed">
-            {t(
-              "Застосунок «Тихе Місце» веде {operator} — фізична особа в Україні, без реєстрації підприємцем. Це оператор даних, описаних на цій сторінці.",
-              { operator: OPERATOR },
-            )}
-          </p>
+          <h2 className="font-display text-xl font-bold">{t("Як зв’язатися щодо даних")}</h2>
           <p className="mt-2 leading-relaxed">
             {t(
               "З питаннями про доступ, виправлення, видалення чи скаргу на відповідь штучного інтелекту пишіть на адресу нижче: це єдина пошта для таких звернень, і її читає автор застосунку. Акаунт дорослого найшвидше видалити на сторінці «Для дорослих».",

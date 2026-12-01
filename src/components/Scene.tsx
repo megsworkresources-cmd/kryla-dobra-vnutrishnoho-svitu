@@ -46,7 +46,7 @@ export function Scene({ image, night, title, back, favHref, children, compact }:
           <div className={`absolute inset-0 ${night ? "veil-night" : "veil-bottom"}`} />
         </div>
       )}
-      <header className="relative z-20 mx-auto flex w-full max-w-3xl items-center gap-1 px-2 pt-[max(1rem,env(safe-area-inset-top))] sm:gap-2 sm:px-4">
+      <header className="relative z-20 mx-auto flex w-full max-w-3xl flex-wrap items-center gap-1 gap-y-2 px-2 pt-[max(1rem,env(safe-area-inset-top))] sm:gap-2 sm:px-4">
         <button
           onClick={() =>
             back
@@ -61,36 +61,41 @@ export function Scene({ image, night, title, back, favHref, children, compact }:
           <ArrowLeft className="h-5 w-5 shrink-0" />
           <span className="hidden min-[480px]:inline">{t("Назад")}</span>
         </button>
-        <Link to="/" className={`${btn} w-12`} aria-label={t("Додому")}>
+        <Link to="/" className={`${btn} w-11`} aria-label={t("Додому")}>
           <Home className="h-5 w-5" />
         </Link>
-        <Link to="/world" className={`${btn} w-12`} aria-label={t("Мапа світу (головне меню)")}>
+        <Link to="/world" className={`${btn} w-11`} aria-label={t("Мапа світу (головне меню)")}>
           <Map className="h-5 w-5" />
         </Link>
-        <div className="flex-1" />
-        {favHref && (
-          <button
-            onClick={() => {
-              sfx("confirm");
-              toggleFavorite(favHref);
-            }}
-            className={`${btn} w-12`}
-            aria-pressed={isFav}
-            aria-label={
-              isFav ? t("Прибрати з мого безпечного місця") : t("Додати в моє безпечне місце")
-            }
+        {/* The right-hand group keeps its own row when the header cannot fit it — at 320px
+            with the xl text size there is no one-line arrangement that also keeps every
+            control at 44px. `ms-auto` right-aligns the group on whichever row it lands on,
+            so the normal-size header looks unchanged. */}
+        <div className="ms-auto flex items-center gap-1 sm:gap-2">
+          {favHref && (
+            <button
+              onClick={() => {
+                sfx("confirm");
+                toggleFavorite(favHref);
+              }}
+              className={`${btn} w-11`}
+              aria-pressed={isFav}
+              aria-label={
+                isFav ? t("Прибрати з мого безпечного місця") : t("Додати в моє безпечне місце")
+              }
+            >
+              <Heart className={`h-5 w-5 ${isFav ? "fill-rose text-rose" : ""}`} />
+            </button>
+          )}
+          <LangToggle night={night} />
+          <Link
+            to="/settings"
+            className={`${btn} w-11`}
+            aria-label={t("Налаштування звуку й екрана")}
           >
-            <Heart className={`h-5 w-5 ${isFav ? "fill-rose text-rose" : ""}`} />
-          </button>
-        )}
-        <LangToggle night={night} />
-        <Link
-          to="/settings"
-          className={`${btn} w-12`}
-          aria-label={t("Налаштування звуку й екрана")}
-        >
-          <Settings2 className="h-5 w-5" />
-        </Link>
+            <Settings2 className="h-5 w-5" />
+          </Link>
+        </div>
       </header>
       {title && (
         <div className="relative z-20 mx-auto mt-3 w-full max-w-3xl px-4">

@@ -5,7 +5,8 @@
  * Verifies that the live page responds, that /privacy still serves every policy
  * section written in src/routes/privacy.tsx, that each page names itself canonical,
  * that /sitemap.xml still lists the public pages on the host /robots.txt advertises,
- * that /health.json reports the model
+ * that /sw.js is still served fresh and carries the takeover flags, that /health.json
+ * reports the model
  * key and required database functions as present, and that every video record under
  * src/assets/video streams with HTTP 206 and its recorded byte size. When the
  * host exposes a deployment commit marker, it also checks that commit.
@@ -44,6 +45,7 @@ const { values } = parseArgs({
     "skip-commit": { type: "boolean", default: false },
     "skip-auth": { type: "boolean", default: false },
     "skip-health": { type: "boolean", default: false },
+    "skip-worker": { type: "boolean", default: false },
     help: { type: "boolean", short: "h", default: false },
   },
 });
@@ -57,6 +59,7 @@ if (values.help) {
   --skip-auth     Skip the Supabase Auth redirect checks
   --skip-health   Skip the /health.json readiness check (local previews
                   without server secrets)
+  --skip-worker   Skip the /sw.js freshness check (a dev preview serves no worker)
   -h, --help      Show this help`);
   process.exit(0);
 }
@@ -339,6 +342,67 @@ try {
   }
 } catch (error) {
   fail(`robots.txt: ${error.message}`);
+}
+
+/**
+ * /sw.js is the one file an installed app re-fetches to discover a deploy, so it must be
+ * revalidated on every fetch: any freshness window is a window in which an installed app
+ * cannot see a deploy. The takeover flags are what let a new worker replace the old one and
+ * claim the open page at once, so a hosting header change cannot undo either silently.
+ */
+
+/** The longest freshness any max-age/s-maxage on the header allows, in seconds; 0 if none. */
+function longestCacheLifetime(cacheControl) {
+  return [...cacheControl.matchAll(/(?:s-maxage|max-age)\s*=\s*"?(\d+)/gi)].reduce(
+    (longest, match) => Math.max(longest, Number(match[1])),
+    0,
+  );
+}
+
+if (values["skip-worker"]) {
+  console.log("• worker: skipped by --skip-worker");
+} else {
+  try {
+    // Fetched at its real URL: a cache buster would hide what an installed app receives.
+    const response = await fetch(`${base}/sw.js`, {
+      headers: { "cache-control": "no-cache" },
+      redirect: "follow",
+    });
+    if (!response.ok) {
+      fail(`worker: expected 200, got ${response.status}`);
+    } else {
+      const cacheControl = (response.headers.get("cache-control") ?? "").trim();
+      const type = response.headers.get("content-type") ?? "";
+      const source = await response.text();
+      const lifetime = longestCacheLifetime(cacheControl);
+      const problems = [];
+      // no-cache/no-store, or max-age/s-maxage=0, means every fetch revalidates.
+      if (!cacheControl) {
+        problems.push("no cache-control, so a host may cache it heuristically");
+      } else if (/\bimmutable\b/i.test(cacheControl)) {
+        problems.push(`cache-control "${cacheControl}" calls it immutable`);
+      } else if (!/\b(?:no-cache|no-store)\b/i.test(cacheControl) && lifetime > 0) {
+        problems.push(
+          `cache-control "${cacheControl}" allows reuse for ${lifetime}s without revalidating`,
+        );
+      }
+      if (!/javascript/i.test(type)) problems.push(`content-type is ${type || "(missing)"}`);
+      const missing = [
+        /skipWaiting\s*\(/.test(source) ? null : "skipWaiting()",
+        /(?:clientsClaim|clients\.claim)\s*\(/.test(source) ? null : "clientsClaim()",
+      ].filter(Boolean);
+      if (missing.length) {
+        problems.push(`it no longer activates immediately (${missing.join(" and ")} missing)`);
+      }
+      if (problems.length) {
+        fail(`worker: ${problems.join("; ")}`);
+      } else {
+        pass(`worker: revalidated on every fetch (${cacheControl}) and carries the takeover flags`);
+      }
+    }
+  } catch (error) {
+    fail(`worker: ${error.message}`);
+  }
 }
 
 if (values["skip-health"]) {

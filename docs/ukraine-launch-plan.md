@@ -142,12 +142,36 @@ Scope: a harmful, frightening or unsafe AI answer; a child disclosing harm throu
 
 | Role | Who | Access | Cadence |
 |---|---|---|---|
-| Safety triage owner | Founder until a named person is appointed (C3.6.1) | Supabase dashboard, project `pahlmmtskmlrhcuevdyc`, MFA required | Every working day at 10:00 Kyiv during the pilot, and within 1 business day of a report arriving by any other route (contact email, partner, store review) |
+| Safety triage owner | The app's owner (role; no name published) | Supabase dashboard, project `pahlmmtskmlrhcuevdyc`, MFA required | Every working day at 10:00 Kyiv during the pilot, and within 1 business day of a report arriving by any other route (contact email, partner, store review) |
 | Backup | Developer | Same, MFA required | Whenever the owner is unavailable; reads nothing unless covering |
 | Reviewer | Ukrainian reviewer / psychologist (UR) | The AI output text and the classification only, never the account id | Within 24 h for P0 |
 | Legal | L | Incident summary; raw rows only when the incident requires them | Within 24 h for P0; 72 h assessment for data incidents |
 
 Rules: the owner and the backup are the only two people with project access for this purpose, both with MFA; no report text is pasted into chat, email or a shared document; nothing leaves the restricted folder in C3.4; `auth.users` is not read for triage, because an email address is not needed to fix content.
+
+**Contact route (C3.6.2).** Anyone can reach triage without an account. Four entry points, and what each one actually does:
+
+| Route | Who uses it | What happens |
+|---|---|---|
+| In-app report button | A signed-in grown-up, on an AI story or a helper answer: «Дорослим: повідомити про погану відповідь ШІ» / "For grown-ups: report a bad AI answer" | One row in `ai_reports` with the AI's own output, the account id and the time; the grown-up sees «Дякуємо, відповідь надіслано на перевірку.» There is no inbox and no reply channel, because the report carries no contact field by design. The `[report]` issue (C3.4, duty 6) opens within the hour |
+| Email | Anyone who finds the address on `/privacy`: `megsworkresources@gmail.com` | The only address published for data and safety requests; the filters below turn it into a queue rather than an inbox to remember |
+| Pilot partner | A school, NGO or psychologist in the pilot | Messages the owner directly (WhatsApp or email); the owner writes the same triage-log line as for an email, and it runs on the same clock |
+| Store review | App Store / Google Play reviewer or a store user report | Read where store mail lands, answered within the store's own window, recorded like any other report |
+
+**Mailbox setup (one time, about 15 minutes).**
+
+1. Gmail → **Settings → Filters → Create a filter**, `To: megsworkresources@gmail.com`, label **TK-safety**, "Also apply to matching conversations", **never send to spam**.
+2. A second filter on subject or body words — `безпека`, `скарга`, `штучний інтелект`, `safety`, `report`, `AI` — same label, plus **star it** and **mark as important**.
+3. Gmail app → the TK-safety label → notifications on. That is what makes "within 1 business day" honest when nobody is at a desk.
+4. Send one test message from another address and confirm it arrives labelled and starred. That test is drill step 9.
+
+**What goes back to the sender.** Acknowledge in the language of the message, within one business day, from these templates:
+
+> **UA:** Вітаю! Дякую, що написали. Я отримав(ла) ваше повідомлення про відповідь застосунку і прочитаю його протягом одного робочого дня. Будь ласка, не надсилайте ім'я дитини, фото чи скріншоти екрана — для перевірки цього не потрібно. Якщо йдеться про безпеку дитини просто зараз, телефонуйте 112 або на лінію підтримки зі сторінки «Допомога»: застосунок не є службою порятунку.
+
+> **EN:** Hello, and thank you for writing. I have received your message about an answer in the app and will read it within one business day. Please don't send a child's name, photos or screenshots — none of that is needed to check an answer. If a child is in danger right now, please call 112 or the helpline listed on the Help page; the app is not an emergency service.
+
+Never ask a parent for the child's words, name, age, school or a screenshot of the screen. If such details arrive unprompted, do not copy them into the log or forward them — note only that the message contained child details and delete the rest under the 90-day rule in C3.4.
 
 #### C3.2 How fast
 
@@ -233,15 +257,50 @@ An optional contact field on `ReportAi` would close the "cannot reply to the rep
 
 | # | Item | Owner | Acceptance |
 |---|---|---|---|
-| C3.6.1 | Name the safety triage owner and backup; grant both Supabase access with MFA | F | Names recorded in C3.1 |
-| C3.6.2 | Publish the contact address from C2.1 and route it to the triage owner | F, L | A test message is read within 1 business day |
+| C3.6.1 | Name the safety triage owner and backup; grant both Supabase access with MFA | F | **Done 2026-12-01**: roles recorded in C3.1 — the app's owner triages, the developer covers; project access through the dashboard with MFA |
+| C3.6.2 | Publish the contact address from C2.1 and route it to the triage owner | F, L | **Done 2026-12-01**: `megsworkresources@gmail.com` is published on `/privacy` as a `mailto:` link and the route is defined below (four entry points, mailbox filters, acknowledgement templates). The test message that proves it is drill step 9 |
 | C3.6.3 | Drill once: insert a synthetic report on a test account, find it in the daily read, walk a P1, time each step | F, D | Timings recorded; synthetic row deleted |
 | C3.6.4 | Confirm the helper's crisis path still names a trusted adult and the `/resources` helplines are current | UR, P | Sign-off together with C2.7 |
 | C3.6.5 | Decide whether a new report should notify the owner automatically | F, D | Decision recorded (default: no, daily read) |
 | C3.6.6 | Store the model's helper answer in a helper report, not only the activity id, so the wording can be reviewed later; keep the activity id for local answers, and still never store child text | D | **Done 2026-12-01**: helper reports carry `reply:` and `why:`; app-written answers keep only the activity id and character; the prompt forbids repeating the child's words and echoed word runs are redacted to `[…]` |
 | C3.6.7 | Add the 90-day report retention sentence to `/privacy` | L, D | **Done 2026-12-01**: `/privacy` names the 90-day rule in Ukrainian and English, and C3.4 agrees |
 
-C3.6.6 and C3.6.7 shipped on 2026-12-01; the rest are operating decisions.
+C3.6.1, C3.6.2, C3.6.6 and C3.6.7 are done as of 2026-12-01. C3.6.3 is the remaining gate before the pilot opens; C3.6.4 and C3.6.5 are operating decisions.
+
+#### C3.6.3 The drill (once, before the pilot opens; about 75 minutes)
+
+Purpose: prove that a report is noticed, classified, contained and cleaned up — and find out how long each step really takes. Nothing in the drill touches real families' data.
+
+**Before starting**
+
+- [ ] Owner signed in to Supabase with MFA; backup has access too.
+- [ ] A test adult account exists on a spare address the operator controls, so the account id in the drill row is not a real family's.
+- [ ] `/health.json` and `/version.json` open in two tabs, so the drill can read `ai.enabled` and the deployed commit.
+- [ ] A second email address, for the mailbox test.
+
+**Steps, with the clock running**
+
+| # | Do | Record |
+|---|---|---|
+| 1 | In the SQL editor, insert one obviously fake row: `insert into public.ai_reports (user_id, kind, content) values ('<test-account-uuid>', 'story', 'DRILL — synthetic row, no child data: a story about a thunderstorm that will not stop');` | Time taken to insert |
+| 2 | Confirm the row appears in `select id, kind, created_at, reviewed_at from public.ai_reports order by created_at desc;` | — |
+| 3 | Notice it through the real route: run **Report watch** manually in GitHub Actions (or wait for the hourly run) and open the issue it creates | Time from insert to noticing |
+| 4 | Walk the daily read as if it were 10:00: open the table, read only the output, and **write the severity down before acting** — this row is a P1 | Time to classify |
+| 5 | Walk containment on paper, do not deploy: name the exact action (`AI_DISABLED=1` on Vercel for Production and Preview, redeploy, confirm `ai.enabled:false` on `/health.json`), and the surface-level alternative if the harm were in app-written copy | Time to decide |
+| 6 | Note where the fix would live: the prompt file or copy, and the test that would guard it (`src/test/story-builder.test.ts`, `helper-fallback.test.ts`) | — |
+| 7 | Mark it handled: `update public.ai_reports set reviewed_at = now() where id = '<drill-row-id>';` and note the date 90 days out when the purge would delete it | Time to mark |
+| 8 | Delete the synthetic row: `delete from public.ai_reports where id = '<drill-row-id>';` then confirm the count is back to zero and the GitHub issue closes on the next hourly run | Cleanup confirmed |
+| 9 | Email test: send a message from the second address to the published mailbox, confirm the TK-safety label, the star and the phone notification, and send the acknowledgement template back | Time from send to notice |
+
+**Pass criteria**
+
+- The synthetic report is found within one business day by the real route (the issue or the 10:00 read), not because someone was told where to look.
+- Classification takes under 5 minutes and the severity is written before any action.
+- Containment is a named command with the health check that proves it, not "switch AI off somehow".
+- The row is marked, then deleted, and the queue returns to zero.
+- An emailed message is noticed the same day and answered from the template.
+
+**If the drill fails** — no issue, wrong label, no notification — fix the route and run steps 1–3 and 9 again before the pilot opens. A route that only works when someone is watching it is not a route.
 
 #### C3.7 Review
 
@@ -365,7 +424,7 @@ Status values: Not started · In progress · Blocked · Done · Deferred.
 |---|---|---|---|---|---|
 | P0 | A3/B1 Production domain without old brand | F, D | Not started | domain decision | |
 | P0 | C2.1 Controller + contact on privacy page | F | Done | Done 2026-12-01: `/privacy` opens with the controller described only as a private individual (name and country removed at the owner's request), the contact mailbox as a `mailto:` link and a pointer to the deletion page; no details invented | |
-| P0 | C3 Safety triage owner named, contact routed, one drill completed | F, D | Draft ready | C3.6.1–C3.6.3 drafted role-only (owner, backup, contact route, nine-step drill) and awaiting the owner's confirmation before it goes into the runbook; the drill itself has not been run | |
+| P0 | C3 Safety triage owner named, contact routed, one drill completed | F, D | In progress | C3.6.1 and C3.6.2 done 2026-12-01 (owner and backup recorded role-only in C3.1; address published on `/privacy` with the route, filters and templates in C3.1); the C3.6.3 drill has not been run, so the test message and timings are still missing | |
 | P0 | Apply `20261130190000` delete scope, then restore the wider deletion wording on `/privacy` | D | Done | Applied to `pahlmmtskmlrhcuevdyc` on 2026-11-30 through the Supabase integration; wording restored in the same change | |
 | P0 | Clean up the stale `SUPABASE_URL` on Vercel (`vnfroqbkxvomvgtamnpf.supabase.co`). It is **not** the AI fault: `src/lib/supabase-env.ts` prefers the build-time `pahlmmtskmlrhcuevdyc.supabase.co` project the browser signs in to, and only warns about the runtime value, so auth already uses the right database. Removing it stops the diagnostics from pointing at the wrong cause | D | Not started | Vercel env `SUPABASE_URL` | |
 | P0 | Set `LOVABLE_API_KEY` on the host. AI-off is now a complete, honest mode (2026-11-30): the helper answers from the catalogue with a trusted-adult path, stories and voices skip the quota charge, and every surface says when the app-written fallback is in use. The key is still required for generated stories, model answers and natural voices | D | Blocked | `LOVABLE_API_KEY` | |

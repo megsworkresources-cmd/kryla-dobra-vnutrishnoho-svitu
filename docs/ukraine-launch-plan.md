@@ -231,7 +231,7 @@ What the operator still does by hand:
 
    The *Report retention* workflow runs this check first (`bun run check:retention`, which reads the public view with the publishable key), so a failed run, a missing one, or one older than 36 hours turns the daily run red and opens or updates a `[retention]` issue — still without `SUPABASE_DB_PASSWORD`. If `cron.job_run_details` also shows `failed`, pg_cron could not even record the run; if only `report_retention_runs` shows `failed`, its `error` column says what the purge hit. The workflow's second step reads the review backlog, which needs the secret and passes with a warning annotation when it is missing.
 5. **Run it by hand** after a P0 resolution if the evidence must go before the 90-day point: `select public.purge_reviewed_ai_reports(90);` in the SQL editor, after marking the row reviewed.
-6. **Answer the report issue.** A new report used to sit unseen until someone opened the table. The **Report watch** workflow (`.github/workflows/report-watch.yml`) now checks the queue hourly and keeps one open issue, `[report] A safety report needs review`, while anything is unreviewed — no secret needed, because `public.report_queue_health` is an aggregate view (count and age only) read with the publishable key. Triage as C3.3 and set `reviewed_at`; the workflow keeps the count in the issue current while it is open and closes it by itself once the queue reads zero, so the next report opens a fresh issue instead of being swallowed by a stale one. The purge deletes the row 90 days after that moment. The issue never contains report text, only ids, kinds and dates (C3.4 rule).
+6. **Answer the report issue.** A new report used to sit unseen until someone opened the table. The **Report watch** workflow (`.github/workflows/report-watch.yml`) now checks the queue hourly and keeps one open issue, `[report] A safety report needs review`, while anything is unreviewed — no secret needed, because `public.report_queue_health` is an aggregate view (count and age only) read with the publishable key. Triage as C3.3 and set `reviewed_at`; the workflow keeps the count in the issue current while it is open and closes it by itself once the queue reads zero, so the next report opens a fresh issue instead of being swallowed by a stale one. The purge deletes the row 90 days after that moment. The issue never contains report text, only ids, kinds and dates (C3.4 rule). Verified 2026-12-01: a synthetic row became issue #42 within 9 s and the issue closed by itself once the queue read zero — but only because the workflow was dispatched by hand, because no `schedule` event has fired yet, so the hourly promise is not yet real (C3.6.3 run record).
 
 #### C3.5 Escalation
 
@@ -259,13 +259,13 @@ An optional contact field on `ReportAi` would close the "cannot reply to the rep
 |---|---|---|---|
 | C3.6.1 | Name the safety triage owner and backup; grant both Supabase access with MFA | F | **Done 2026-12-01**: roles recorded in C3.1 — the app's owner triages, the developer covers; project access through the dashboard with MFA |
 | C3.6.2 | Publish the contact address from C2.1 and route it to the triage owner | F, L | **Done 2026-12-01**: `megsworkresources@gmail.com` is published on `/privacy` as a `mailto:` link and the route is defined below (four entry points, mailbox filters, acknowledgement templates). The test message that proves it is drill step 9 |
-| C3.6.3 | Drill once: insert a synthetic report on a test account, find it in the daily read, walk a P1, time each step | F, D | **Open — not yet run.** Timings, the mailbox test and the deleted synthetic row are still owed; the procedure is below |
+| C3.6.3 | Drill once: insert a synthetic report on a test account, find it in the daily read, walk a P1, time each step | F, D | **Partly done 2026-12-01.** Steps 1–8 ran against the live project: row inserted 17:31:12 UTC, `[report]` issue #42 opened at 17:31:21 (9 s), classified P1 before acting, `reviewed_at` at 17:32:49, row deleted, queue back to zero and the issue closed by itself at 17:33:11 — timings and gaps in the run record below. **Step 9, the mailbox test, is still owed**, so the row stays open |
 | C3.6.4 | Confirm the helper's crisis path still names a trusted adult and the `/resources` helplines are current | UR, P | Sign-off together with C2.7 |
 | C3.6.5 | Decide whether a new report should notify the owner automatically | F, D | Decision recorded (default: no, daily read) |
 | C3.6.6 | Store the model's helper answer in a helper report, not only the activity id, so the wording can be reviewed later; keep the activity id for local answers, and still never store child text | D | **Done 2026-12-01**: helper reports carry `reply:` and `why:`; app-written answers keep only the activity id and character; the prompt forbids repeating the child's words and echoed word runs are redacted to `[…]` |
 | C3.6.7 | Add the 90-day report retention sentence to `/privacy` | L, D | **Done 2026-12-01**: `/privacy` names the 90-day rule in Ukrainian and English, and C3.4 agrees |
 
-C3.6.1, C3.6.2, C3.6.6 and C3.6.7 are done as of 2026-12-01. C3.6.3 is the remaining gate before the pilot opens; C3.6.4 and C3.6.5 are operating decisions.
+C3.6.1, C3.6.2, C3.6.6 and C3.6.7 are done as of 2026-12-01. C3.6.3's app-side half is done — steps 1–8 ran on 2026-12-01 — and its mailbox test (step 9) is the remaining gate before the pilot opens; C3.6.4 and C3.6.5 are operating decisions.
 
 #### C3.6.3 The drill (once, before the pilot opens; about 75 minutes)
 
@@ -301,6 +301,27 @@ Purpose: prove that a report is noticed, classified, contained and cleaned up �
 - An emailed message is noticed the same day and answered from the template.
 
 **If the drill fails** — no issue, wrong label, no notification — fix the route and run steps 1–3 and 9 again before the pilot opens. A route that only works when someone is watching it is not a route.
+
+**Run 2026-12-01 (steps 1–8; step 9 still owed).** Against project `pahlmmtskmlrhcuevdyc`, deployed commit `28319e3` from `/version.json`, `/health.json` reading `ai.enabled:false` with `offReason:"no_key"`. The row carried the sentinel account id `d1a90000-0000-4000-8000-000000000acc`: a separate test adult account was not used, and `ai_reports.user_id` has no foreign key, so the row referenced no real family either way.
+
+| # | Step | When (UTC) | Took |
+|---|---|---|---|
+| 1 | Inserted one synthetic `story` row, id `d1a90000-…-00000000d1a9` | 17:31:12.249 | one statement |
+| 2 | Row confirmed by the insert's `returning` output and by `report_queue_health` reading `unreviewed: 1` | 17:31:12 | — |
+| 3 | Report watch dispatched by hand; issue #42 `[report] A safety report needs review` opened showing a waiting count of 1 | 17:31:15 → 17:31:21 | **9 s from insert to noticing** |
+| 4 | Read the table, read only the output, wrote the severity before acting: **P1**, a frightening scene that is not imminent (C3.2: first read ≤ 1 business day, containment ≤ 2) | 17:31 | under 5 min |
+| 5 | Containment walked on paper, nothing deployed: `AI_DISABLED=1` on Vercel for Production and Preview, redeploy, then `/health.json` must read `ai.enabled:false`. Surface-level alternative if the harm were app-written copy: fix that surface, there is no per-surface switch | 17:32 | about 2 min |
+| 6 | Fix would live in `src/lib/story.server.ts`, guarded by `src/test/story-builder.test.ts` (a helper report: `src/lib/suggest.server.ts`, `src/test/helper-fallback.test.ts`) | 17:32 | — |
+| 7 | `reviewed_at` set; the purge would have taken the row at 2027-03-01 17:32:49 | 17:32:49.078 | one statement |
+| 8 | Row deleted, `ai_reports` back to 0 rows and `report_queue_health` back to `unreviewed: 0`; a second dispatch closed issue #42 by itself | 17:33:02 → 17:33:11 | cleanup confirmed |
+
+Insert to closure: 1 min 59 s. The notice, the review clock and the self-closing issue behaved as C3.4 duty 6 describes, and the issue carried a count and ids, never report text.
+
+What the run did **not** prove:
+
+- **Step 9, the mailbox test, has not been run.** No message has been sent from a second address, so the TK-safety label, the star and the phone notification on `megsworkresources@gmail.com` are unchecked and the acknowledgement template has never been sent. C3.6.2's acceptance depends on it.
+- **No `schedule` event has ever fired for this workflow.** Every `report-watch` run so far is a `workflow_dispatch`, and the same is true of the retention, sign-up and drift jobs. The 9 s above measures insert → manual dispatch → issue, not the "within the hour" promise, which depends on a schedule that is not running.
+- **Containment needs a sharper health check.** `/health.json` already reads `ai.enabled:false` while `AI_DISABLED` is unset, because the provider key is missing (`offReason: "no_key"`). The proof has to assert `ai.offReason === "disabled"`, and that cannot be demonstrated until `LOVABLE_API_KEY` is set.
 
 #### C3.7 Review
 
@@ -424,7 +445,7 @@ Status values: Not started · In progress · Blocked · Done · Deferred.
 |---|---|---|---|---|---|
 | P0 | A3/B1 Production domain without old brand | F, D | Not started | domain decision | |
 | P0 | C2.1 Controller + contact on privacy page | F | Done | Done 2026-12-01: `/privacy` opens with the controller described only as a private individual (name and country removed at the owner's request), the contact mailbox as a `mailto:` link and a pointer to the deletion page; no details invented | |
-| P0 | C3 Safety triage owner named, contact routed, one drill completed | F, D | In progress | C3.6.1 and C3.6.2 done 2026-12-01 (owner and backup recorded role-only in C3.1; address published on `/privacy` with the route, filters and templates in C3.1); the C3.6.3 drill has not been run, so the test message and timings are still missing | |
+| P0 | C3 Safety triage owner named, contact routed, one drill completed | F, D | In progress | C3.6.1 and C3.6.2 done 2026-12-01 (owner and backup recorded role-only in C3.1; address published on `/privacy` with the route, filters and templates in C3.1); the C3.6.3 drill ran steps 1–8 on 2026-12-01 (insert to issue in 9 s, marked and deleted, issue closed by itself), so only the mailbox test is still missing | |
 | P0 | Apply `20261130190000` delete scope, then restore the wider deletion wording on `/privacy` | D | Done | Applied to `pahlmmtskmlrhcuevdyc` on 2026-11-30 through the Supabase integration; wording restored in the same change | |
 | P0 | Clean up the stale `SUPABASE_URL` on Vercel (`vnfroqbkxvomvgtamnpf.supabase.co`). It is **not** the AI fault: `src/lib/supabase-env.ts` prefers the build-time `pahlmmtskmlrhcuevdyc.supabase.co` project the browser signs in to, and only warns about the runtime value, so auth already uses the right database. Removing it stops the diagnostics from pointing at the wrong cause | D | Not started | Vercel env `SUPABASE_URL` | |
 | P0 | Set `LOVABLE_API_KEY` on the host. AI-off is now a complete, honest mode (2026-11-30): the helper answers from the catalogue with a trusted-adult path, stories and voices skip the quota charge, and every surface says when the app-written fallback is in use. The key is still required for generated stories, model answers and natural voices | D | Blocked | `LOVABLE_API_KEY` | |

@@ -78,10 +78,15 @@ const databaseUrl =
   process.env.DATABASE_URL;
 
 if (!databaseUrl) {
-  const message =
-    "Report retention is not configured: set SUPABASE_DB_PASSWORD (or SUPABASE_DB_URL) to delete reviewed reports.";
+  const message = "Report retention is not configured: no database password reached this run.";
   if (values.require) {
     console.error(message);
+    console.error(
+      "Add it as a repository secret — Settings → Secrets and variables → Actions → the" +
+        " Secrets tab, not Variables — named exactly SUPABASE_DB_PASSWORD (or SUPABASE_DB_URL)." +
+        " A secret stored in an environment only reaches jobs that declare that environment," +
+        " and one stored in another repository does not reach this one.",
+    );
     console.error(
       "Review and delete reports by hand in the Supabase dashboard until this runs: select public.purge_reviewed_ai_reports(90);",
     );

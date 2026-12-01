@@ -184,6 +184,8 @@ There is no 24/7 on-call at launch. Outside 09:00–21:00 Kyiv a P0 is handled a
 
 **How the 90-day delete actually runs [V] (2026-12-01).** The row carries `reviewed_at`, and `public.purge_reviewed_ai_reports(p_retain_days)` deletes rows whose review finished longer ago than the window. The **Report retention** workflow (`.github/workflows/report-retention.yml`) runs it daily at 04:13 UTC as `postgres`, through the same `SUPABASE_DB_PASSWORD` secret the schema drift check uses, and fails rather than skipping when that secret is missing. The app cannot call the function: `anon` and `authenticated` have no EXECUTE.
 
+The secret has to be a **repository** secret (Settings → Secrets and variables → Actions → the Secrets tab, not Variables). A value stored in one of the deployment environments only reaches jobs that declare that environment — `report-retention` and `schema-drift` declare none — so the runner receives an empty `SUPABASE_DB_PASSWORD` and the retention run goes red at 04:13 with "not configured". Verified 2026-12-01: with the value in the wrong place the run failed in under a second and the log showed `SUPABASE_DB_PASSWORD:` with no value, while every environment's secret list was empty.
+
 What the operator still does by hand:
 
 1. **Apply the migration** `supabase/migrations/20261201100000_ai_report_retention.sql` to project `pahlmmtskmlrhcuevdyc`. Until then the function does not exist, the daily run fails, and the schema drift check reports `reviewed_at` as missing.

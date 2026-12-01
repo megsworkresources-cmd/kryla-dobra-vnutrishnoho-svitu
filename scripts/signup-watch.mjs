@@ -90,6 +90,11 @@ if (!databaseUrl) {
     "Sign-up watch is not configured: set SUPABASE_DB_PASSWORD (or SUPABASE_DB_URL) to count new accounts.";
   if (values.require) {
     console.error(message);
+    console.error(
+      "In GitHub Actions it must be a repository secret (Settings → Secrets and variables →" +
+        " Actions → Secrets), not a variable, and not an environment secret: those only reach" +
+        " jobs that declare that environment.",
+    );
     process.exit(1);
   }
   console.log(`${message} Skipping.`);

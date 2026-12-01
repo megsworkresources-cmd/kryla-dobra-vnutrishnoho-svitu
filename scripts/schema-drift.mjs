@@ -103,7 +103,9 @@ if (!databaseUrl) {
     "",
     "  SUPABASE_DB_URL='postgresql://...' bun run db:drift",
     "",
-    "In GitHub Actions, store the password as the repository secret SUPABASE_DB_PASSWORD.",
+    "In GitHub Actions, store the password as the repository secret SUPABASE_DB_PASSWORD",
+    "(Settings → Secrets and variables → Actions → the Secrets tab, not Variables). A secret",
+    "stored in an environment only reaches jobs that declare that environment.",
   ].join("\n");
   if (values.require) {
     console.error(`✗ ${message}`);

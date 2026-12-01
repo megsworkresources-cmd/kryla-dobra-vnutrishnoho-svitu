@@ -51,7 +51,7 @@ CI also runs `src/test/schema-migration-contract.test.ts`, which keeps the migra
 
 Every scheduled run is recorded: `report_retention_runs` holds the outcome, counts and error text (dashboard or service role only), and the view `report_retention_health` exposes the last run's status, time and window to anyone reading with the publishable key. `bun run check:retention` (and the first step of the retention workflow) reads that view, so a failing `pg_cron` job turns the daily run red and files an issue instead of failing silently.
 
-**New reports.** `report_queue_health` exposes only how many reports are waiting and how old the oldest is — aggregate, no content, no author. The **Report watch** workflow (`.github/workflows/report-watch.yml`) reads it hourly with the publishable key, so it needs no secret, and keeps one open issue, `[report] A safety report needs review`, while anything is unreviewed; the issue carries the count, the age and the exact way to mark a report handled. `bun run check:reports` runs the same check by hand.
+**New reports.** `report_queue_health` exposes only how many reports are waiting and how old the oldest is — aggregate, no content, no author. The **Report watch** workflow (`.github/workflows/report-watch.yml`) reads it hourly with the publishable key, so it needs no secret, and keeps one open issue, `[report] A safety report needs review`, while anything is unreviewed; the issue carries the count, the age and the exact way to mark a report handled. While it stays open its body is refreshed so the count is current, and it is closed automatically once the queue reads zero — so the next report opens a new one instead of being swallowed by a stale issue. `bun run check:reports` runs the same check by hand.
 
 ## AI limits
 

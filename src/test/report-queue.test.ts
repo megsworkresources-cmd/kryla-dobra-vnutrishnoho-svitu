@@ -54,6 +54,13 @@ describe("report queue wiring", () => {
     expect(workflow).toContain("node scripts/report-watch.mjs");
     expect(workflow).toContain("gh issue create");
     expect(workflow).toContain("issues: write");
+    // An issue left open after the queue empties would swallow the next report, because
+    // the workflow only files when no open issue exists.
+    expect(workflow).toContain("gh issue close");
+    expect(workflow).toMatch(/\[ "\$waiting" = "0" \]/);
+    // While it stays open, the count in the issue must follow the queue.
+    expect(workflow).toContain("gh issue edit");
+    expect(workflow).toContain('grep -qF -- "- Waiting: \\`$waiting\\`"');
     // The notice is the issue, so a waiting report must not turn the hourly run red and
     // train people to ignore it: only an unreadable queue exits non-zero.
     expect(script).toContain("process.exit(0)");

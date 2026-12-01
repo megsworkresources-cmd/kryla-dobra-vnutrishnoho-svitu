@@ -7,9 +7,11 @@
 # publishable key the app already ships.
 #
 # The notice is the issue, not a red run: while a report is unreviewed this job stays green
-# and keeps one issue open with the count and the age. An hourly failure would be noise
-# that trains people to ignore the alarm; a failure here means the queue could not be read
-# at all, which is the case worth fixing.
+# and keeps one issue open. Two things keep that notice alive:
+#   - while the issue is open, its body is refreshed so the count and the age are current;
+#   - when the queue reads zero the issue is closed, so the next report files a fresh one
+#     instead of finding an old open issue and saying nothing.
+# A failure here means the queue could not be read at all, which is the case worth fixing.
 
 name: Report watch
 
@@ -39,7 +41,7 @@ jobs:
       - name: Count reports waiting for review
         id: queue
         run: node scripts/report-watch.mjs
-      - name: File or update the triage issue
+      - name: Keep the triage issue true
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
@@ -62,16 +64,33 @@ jobs:
             update public.ai_reports set reviewed_at = now() where id = '<id>';
             ```
 
-            The daily purge deletes it 90 days after that moment; until it is marked, it is kept and this issue stays open. Close the issue once the queue is empty.
+            The daily purge deletes it 90 days after that moment; until it is marked, it is kept. When the queue reads zero this workflow closes the issue by itself, and the next report opens a new one.
         run: |
           waiting="${{ steps.queue.outputs.unreviewed }}"
-          if [ "${{ job.status }}" = "success" ] && { [ -z "$waiting" ] || [ "$waiting" = "0" ]; }; then
-            echo "No report is waiting; nothing to file."
+          existing=$(gh issue list --state open --limit 100 --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n 1)
+
+          if [ "${{ job.status }}" = "success" ] && [ "$waiting" = "0" ]; then
+            if [ -n "$existing" ]; then
+              gh issue comment "$existing" --body "The queue reads zero, so this is closed automatically. The next report opens a new issue."
+              gh issue close "$existing" --reason completed
+              echo "Closed #$existing: nothing is waiting for review."
+            else
+              echo "Nothing is waiting; no issue to close."
+            fi
             exit 0
           fi
-          existing=$(gh issue list --state open --limit 100 --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n 1)
-          if [ -n "$existing" ]; then
-            echo "Issue #$existing already tracks this report; leaving it open without another comment."
-          else
+
+          if [ -z "$existing" ]; then
             gh issue create --title "$TITLE" --body "$BODY" --assignee "$ASSIGNEE"
+            exit 0
+          fi
+
+          # Keep the body current without an hourly comment: rewrite it only when the
+          # count actually changed, so the issue stays the live state of the queue.
+          current=$(gh issue view "$existing" --json body --jq .body)
+          if printf '%s\n' "$current" | grep -qF -- "- Waiting: \`$waiting\`"; then
+            echo "#$existing already shows \"Waiting: $waiting\"; leaving it as it is."
+          else
+            gh issue edit "$existing" --body "$BODY"
+            echo "Updated #$existing to \"Waiting: $waiting\"."
           fi

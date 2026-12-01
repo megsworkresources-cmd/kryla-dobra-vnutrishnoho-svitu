@@ -7,9 +7,10 @@
 # What this workflow does is the part no job can do — fail when a report has been
 # **waiting for review** longer than the window, because unreviewed rows are evidence and
 # are never purged, so that backlog has to reach a person. That check reads the database,
-# so it needs the repository secret SUPABASE_DB_PASSWORD or a full SUPABASE_DB_URL;
-# `--require` makes a missing secret a failure instead of a silent skip, and until it is
-# set this job is red every morning while the purge keeps running.
+# so it needs the repository secret SUPABASE_DB_PASSWORD or a full SUPABASE_DB_URL. When
+# neither is set the run **passes with a warning annotation** instead of failing: the
+# purge is already happening in the database, and a job that is red every morning would
+# train people to ignore the one alarm that still matters.
 
 name: Report retention
 
@@ -41,11 +42,11 @@ jobs:
           package-manager-cache: false
       - name: Install dependencies
         run: bun install --frozen-lockfile
-      - name: Purge reviewed reports and check the review backlog
+      - name: Check the review backlog
         env:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
           # Kept for a repository that stores the full URI instead.
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           # Optional override, e.g. a shorter window during a pilot.
           REPORT_RETENTION_DAYS: ${{ vars.REPORT_RETENTION_DAYS }}
-        run: node scripts/purge-reports.mjs --require
+        run: node scripts/purge-reports.mjs

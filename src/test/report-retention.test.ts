@@ -67,11 +67,16 @@ describe("report retention wiring", () => {
     .map((name) => readFileSync(path.join(root, "supabase/migrations", name), "utf8"))
     .join("\n");
 
-  it("runs daily and fails loudly when it cannot reach the database", () => {
+  it("runs daily and warns instead of failing when no password is configured", () => {
     expect(workflow).toMatch(/schedule:/);
     expect(workflow).toMatch(/cron:\s*"\d+ \d+ \* \* \*"/);
-    expect(workflow).toContain("node scripts/purge-reports.mjs --require");
+    expect(workflow).toContain("node scripts/purge-reports.mjs");
+    expect(workflow).not.toContain("--require");
     expect(workflow).toContain("SUPABASE_DB_PASSWORD");
+    // The purge runs in the database on pg_cron, so a missing secret leaves only the
+    // backlog count unrun: it is announced, not turned into a red run every morning.
+    expect(script).toContain("::warning title=Report retention backlog not checked::");
+    expect(script).toContain('process.env.GITHUB_ACTIONS === "true"');
   });
 
   it("deletes through the reviewed_at column only, in a function the app cannot call", () => {

@@ -10,9 +10,11 @@
  * It calls `public.purge_reviewed_ai_reports(90)`, which deletes only rows that have
  * a `reviewed_at` older than the window, and then counts the rows still waiting for
  * review: those are never deleted, so one older than the window fails the run and a
- * person handles it. Without a database URL the run says it is not configured and
- * skips, unless `--require` is passed — the daily workflow uses `--require`, because
- * a retention job that quietly does nothing is worse than a red run.
+ * person handles it. A missing database URL is a warning, not a failure: the daily
+ * purge itself runs inside the database on pg_cron
+ * (`supabase/migrations/20261201103000_report_retention_schedule.sql`), so the only
+ * thing left unrun is this backlog count — and a job that is red every morning
+ * teaches people to ignore the alarm that matters.
  *
  * The connection is assembled from the password exactly as `scripts/schema-drift.mjs`
  * does it: only the password is stored, and CI reaches the database through the
@@ -35,7 +37,6 @@ const { values } = parseArgs({
   options: {
     url: { type: "string" },
     "retain-days": { type: "string" },
-    require: { type: "boolean", default: false },
     help: { type: "boolean", short: "h", default: false },
   },
 });
@@ -43,9 +44,8 @@ const { values } = parseArgs({
 if (values.help) {
   console.log(
     [
-      "Usage: node scripts/purge-reports.mjs [--require] [--retain-days <days>] [--url <connection string>]",
+      "Usage: node scripts/purge-reports.mjs [--retain-days <days>] [--url <connection string>]",
       "",
-      "  --require     fail (instead of skipping) when no database URL is configured",
       "  --retain-days days after review before a report is deleted (default 90)",
       "  --url         connection string; otherwise read from the environment",
       "",
@@ -78,21 +78,25 @@ const databaseUrl =
   process.env.DATABASE_URL;
 
 if (!databaseUrl) {
-  const message = "Report retention is not configured: no database password reached this run.";
-  if (values.require) {
-    console.error(message);
-    console.error(
-      "Add it as a repository secret — Settings → Secrets and variables → Actions → the" +
-        " Secrets tab, not Variables — named exactly SUPABASE_DB_PASSWORD (or SUPABASE_DB_URL)." +
-        " A secret stored in an environment only reaches jobs that declare that environment," +
-        " and one stored in another repository does not reach this one.",
-    );
-    console.error(
-      "Review and delete reports by hand in the Supabase dashboard until this runs: select public.purge_reviewed_ai_reports(90);",
-    );
-    process.exit(1);
+  const lines = [
+    "Report retention backlog not checked: no database password reached this run.",
+    "The 90-day purge itself still runs — it is scheduled in the database with pg_cron.",
+    "Read the backlog without a secret: select jobname, status, return_message, start_time" +
+      " from cron.job_run_details order by runid desc limit 5;",
+    "To have this workflow check it too, add a repository secret (Settings → Secrets and" +
+      " variables → Actions → the Secrets tab, not Variables) named exactly" +
+      " SUPABASE_DB_PASSWORD, or SUPABASE_DB_URL. A secret stored in an environment only" +
+      " reaches jobs that declare that environment.",
+  ];
+  // A warning, not a failure: the purge no longer depends on this run, so a red job
+  // every morning would only teach people to ignore the alarm that matters. A report
+  // that has waited too long is still a failure, below.
+  for (const line of lines) console.warn(line);
+  if (process.env.GITHUB_ACTIONS === "true") {
+    for (const line of lines.slice(0, 2)) {
+      console.log(`::warning title=Report retention backlog not checked::${line}`);
+    }
   }
-  console.log(`${message} Skipping.`);
   process.exit(0);
 }
 

@@ -11,6 +11,8 @@ export default tseslint.config(
       "dist",
       ".output",
       ".vinxi",
+      // Untracked scratch output (screenshots and one-off scripts); never committed.
+      "artifacts",
       // Lovable-managed files are regenerated; lint the app-owned callers instead.
       "src/integrations/supabase/auth-attacher.ts",
       "src/integrations/supabase/auth-middleware.ts",

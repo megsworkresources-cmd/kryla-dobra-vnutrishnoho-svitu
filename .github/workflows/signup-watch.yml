@@ -1,0 +1,78 @@
+# Counts caregiver accounts created in the last hour and day, so a sign-up wave is
+# noticed while it is happening. Sign-ups go straight from the browser to Supabase
+# Auth, so the app never sees them and cannot rate-limit them itself: the controls
+# that stop a wave live in the Supabase dashboard (CAPTCHA, sign-up rate limits,
+# email confirmation, or closed sign-ups). This check is the alarm that they were
+# not enough, and it also catches a slow drip before the shared AI ceiling is spent.
+#
+# Needs the repository secret SUPABASE_DB_PASSWORD (the same one the schema drift
+# check uses) or SUPABASE_DB_URL. Only creation timestamps in auth.users are read:
+# no addresses, no metadata, no table contents. Until a secret exists the run says
+# it is not configured and passes, so an unfinished setup is never reported as an
+# attack.
+#
+# Thresholds can be tuned without editing this file: repository variables
+# SIGNUP_HOURLY_MAX and SIGNUP_DAILY_MAX (default 20 and 120).
+
+name: Sign-up watch
+
+on:
+  schedule:
+    # Hourly at :27, away from the schema drift (05:43) and health (06:17) runs.
+    - cron: "27 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Use Node.js 22.x
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.x
+          package-manager-cache: false
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Count new accounts
+        env:
+          # The short secret the schema drift job already uses; the script builds the URI.
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          # Kept for a repository that stores the full URI instead.
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SIGNUP_HOURLY_MAX: ${{ vars.SIGNUP_HOURLY_MAX }}
+          SIGNUP_DAILY_MAX: ${{ vars.SIGNUP_DAILY_MAX }}
+        run: node scripts/signup-watch.mjs
+      - name: Report failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ASSIGNEE: ${{ github.repository_owner }}
+          TITLE: "[signup-watch] Unusual caregiver sign-up volume"
+          # Assembled by GitHub: a multi-line printf inside run: collapses on the runner.
+          BODY: |
+            More caregiver accounts were created than the watch expects, or the counts could not be read.
+
+            - Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+            - Trigger: ${{ github.event_name }}
+
+            Check Authentication → Users and the Auth logs in Supabase. If it is a real wave, disable sign-ups for the duration of the pilot and raise `AI_DAILY_CREDIT_CEILING` for the day so established families keep their stories. This issue is reused for consecutive failures; close it once the numbers are back to normal.
+        run: |
+          existing=$(gh issue list --state open --limit 100 --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n 1)
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$BODY"
+          else
+            gh issue create --title "$TITLE" --body "$BODY" --assignee "$ASSIGNEE"
+          fi

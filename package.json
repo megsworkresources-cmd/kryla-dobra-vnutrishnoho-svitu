@@ -16,7 +16,8 @@
     "test:e2e:install": "playwright install --with-deps webkit",
     "db:drift": "node scripts/schema-drift.mjs",
     "db:drift:write": "node scripts/schema-drift.mjs --write",
-    "verify:deploy": "node scripts/verify-deploy.mjs"
+    "verify:deploy": "node scripts/verify-deploy.mjs",
+    "verify:signups": "node scripts/signup-watch.mjs"
   },
   "overrides": {
     "rolldown": "1.2.1"

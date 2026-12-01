@@ -52,9 +52,6 @@ jobs:
           # Optional: with either set, the counts are read directly instead.
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          # The public reader falls back to `.env.production`; these allow an override.
-          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
           SIGNUP_HOURLY_MAX: ${{ vars.SIGNUP_HOURLY_MAX }}
           SIGNUP_DAILY_MAX: ${{ vars.SIGNUP_DAILY_MAX }}
         run: node scripts/signup-watch.mjs

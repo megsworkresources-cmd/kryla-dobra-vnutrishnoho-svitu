@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { publicSupabaseConfig } from "../../scripts/public-view.mjs";
 
 /**
  * The schema drift check and the sign-up watch used to need SUPABASE_DB_PASSWORD, which
@@ -36,6 +37,30 @@ describe("password-free schema drift and sign-up checks", () => {
     expect(publicReader).toContain("export async function callPublicRpc(");
     expect(publicReader).toContain("export function hasPublicConfig()");
     expect(publicReader).toContain("/rest/v1/rpc/");
+  });
+
+  it("ignores an empty Actions variable so the committed key still answers", () => {
+    // GitHub sets an unset `vars.SUPABASE_URL` to "", and a `??` fallback would then
+    // prefer it over `.env.production` — which is exactly how both workflows failed
+    // on their first dispatched run (issues #40 and #41, 2026-12-01).
+    const URL_KEY = "SUPABASE_URL";
+    const KEY_KEY = "SUPABASE_PUBLISHABLE_KEY";
+    const before = { url: process.env[URL_KEY], key: process.env[KEY_KEY] };
+    process.env[URL_KEY] = "";
+    process.env[KEY_KEY] = "  ";
+    try {
+      const config = publicSupabaseConfig();
+      expect(config.url).toMatch(/^https:\/\//);
+      expect(config.key.length).toBeGreaterThan(20);
+    } finally {
+      for (const [name, value] of [
+        [URL_KEY, before.url],
+        [KEY_KEY, before.key],
+      ] as const) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    }
   });
 
   it("keeps both checks running in Actions without the database password", () => {

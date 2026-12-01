@@ -22,13 +22,16 @@ export function publicSupabaseConfig() {
       // A missing file is fine: the caller reports that it cannot look.
     }
   }
+  // GitHub Actions sets a missing `vars.*` to an empty string, not to undefined, so an
+  // empty value has to fall through to the committed `.env.production` rather than win.
+  const firstSet = (...values) => values.find((value) => value && value.trim()) ?? "";
   return {
-    url: (process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? "").replace(/\/+$/, ""),
-    key:
-      process.env.SUPABASE_PUBLISHABLE_KEY ??
-      process.env.VITE_SUPABASE_PUBLISHABLE_KEY ??
-      process.env.SUPABASE_ANON_KEY ??
-      "",
+    url: firstSet(process.env.SUPABASE_URL, process.env.VITE_SUPABASE_URL).replace(/\/+$/, ""),
+    key: firstSet(
+      process.env.SUPABASE_PUBLISHABLE_KEY,
+      process.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+      process.env.SUPABASE_ANON_KEY,
+    ),
   };
 }
 

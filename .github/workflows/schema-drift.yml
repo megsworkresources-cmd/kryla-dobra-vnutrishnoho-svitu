@@ -49,9 +49,6 @@ jobs:
           # Optional: with either set, the check reads the catalogue directly instead.
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          # The public reader falls back to `.env.production`; these allow an override.
-          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
         run: node scripts/schema-drift.mjs
       - name: Report failure
         if: failure()

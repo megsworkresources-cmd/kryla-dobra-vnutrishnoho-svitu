@@ -14,6 +14,9 @@ export const Route = createFileRoute("/privacy")({
 
 const OPERATOR = "Meg S.";
 const CONTACT_EMAIL = "megsworkresources@gmail.com";
+// Rendered in two parts so a narrow screen breaks the address at the "@"
+// rather than in the middle of the mailbox name.
+const [MAILBOX, MAIL_DOMAIN] = CONTACT_EMAIL.split("@");
 
 const SECTIONS: [string, string][] = [
   [
@@ -72,9 +75,12 @@ function Privacy() {
             className="mt-3 flex min-h-11 items-center font-bold underline underline-offset-4"
             href={`mailto:${CONTACT_EMAIL}`}
           >
-            {/* overflow-wrap:anywhere lets the one long word break inside the flex item,
-                whose default min-width would otherwise keep it at its full width. */}
-            <span className="min-w-0 [overflow-wrap:anywhere]">{CONTACT_EMAIL}</span>
+            {/* overflow-wrap:anywhere is the fallback if even the mailbox name is too
+                wide; wbr gives the browser a tidier breakpoint at the "@" first. */}
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              {MAILBOX}
+              <wbr />@{MAIL_DOMAIN}
+            </span>
           </a>
         </section>
         {SECTIONS.map(([h, body]) => (

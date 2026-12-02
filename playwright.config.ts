@@ -28,6 +28,10 @@ const webServer = process.env["E2E_BASE_URL"]
 
 export default defineConfig({
   testDir: "./e2e",
+  // The worker specs belong to `playwright.pwa.config.ts`: they need a production build
+  // or their own fixture origin, and this suite also runs against a dev server, where the
+  // app deliberately registers no worker at all.
+  testIgnore: "**/pwa/**",
   timeout: 90_000,
   expect: { timeout: 20_000 },
   fullyParallel: true,

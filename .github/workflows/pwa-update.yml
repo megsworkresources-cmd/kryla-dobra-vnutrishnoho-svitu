@@ -2,8 +2,9 @@
 # installed worker and reload the open page exactly once, and the app that actually ships
 # must install its own worker and reopen a page with the network off.
 #
-# On every push to main, so a merge that breaks the shipped worker is caught here instead
-# of on a phone that keeps the previous deploy's stylesheet. Kept out of e2e-webkit.yml on
+# On every pull request and every push to main, so a worker that breaks is caught before
+# the merge and again on the merge itself, rather than on a phone that keeps the previous
+# deploy's stylesheet. Kept out of e2e-webkit.yml on
 # purpose: that workflow's WebKit job plays films against the deployed site, while this
 # suite needs neither WebKit nor a deployed URL — it builds its own production bundle and
 # serves it with Nitro's node server.
@@ -11,9 +12,11 @@
 name: PWA update
 
 on:
+  workflow_dispatch:
   push:
     branches: ["main"]
-  workflow_dispatch:
+  pull_request:
+    branches: ["main"]
 
 permissions:
   contents: read

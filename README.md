@@ -22,6 +22,25 @@ The production check also probes Supabase Auth with an expired token: it confirm
 
 The same check runs daily at 06:17 UTC in GitHub Actions (`.github/workflows/deploy-health.yml`) and can be started manually from the Actions tab with **Run workflow**. If it fails, the workflow opens or updates a GitHub issue assigned to the repository owner, so GitHub’s usual issue notifications apply; close the issue once the check is green.
 
+### Checking a protected preview
+
+Preview deployments sit behind Vercel Authentication, so an unauthenticated `curl` gets a `302` to `vercel.com/sso-api` on every path and tells you nothing about the build. To read one from a terminal:
+
+1. Vercel → Project → Settings → **Deployment Protection** → **Protection Bypass for Automation**: create the secret, and save the value as `VERCEL_AUTOMATION_BYPASS_SECRET` (a project secret, never in the repository).
+2. Take the host from the pull request’s `Vercel Preview Comments` check run, or from the Vercel dashboard.
+
+```sh
+PREVIEW=kryla-dobra-vnutrishnoho-svitu-git-<branch>-<hash>-shiftedtone.vercel.app
+BYPASS="$VERCEL_AUTOMATION_BYPASS_SECRET"
+
+curl -fsS -H "x-vercel-protection-bypass: $BYPASS" "https://$PREVIEW/health.json"
+curl -sS -o /dev/null -w '%{http_code} %{content_type}\n' -H "x-vercel-protection-bypass: $BYPASS" "https://$PREVIEW/"
+curl -sS -o /dev/null -w '%{http_code} %{content_type} %{size_download}\n' -H "x-vercel-protection-bypass: $BYPASS" "https://$PREVIEW/sw.js"
+curl -fsS -H "x-vercel-protection-bypass: $BYPASS" "https://$PREVIEW/version.json"
+```
+
+A working preview answers `/health.json` with JSON and a `checkedAt` from the current minute, `/` with `200 text/html`, `/sw.js` with `200` and about 9 KB of JavaScript, and `/version.json` with the pull request’s head commit — that last one proves the preview is the commit you think it is. Still getting a `302` means the secret is missing, wrong, or not enabled for that deployment.
+
 A custom domain is not connected yet; when one is added in Vercel → Project → Settings → Domains, also add it to Supabase Auth → URL Configuration and update the canonical host.
 
 ## Database schema

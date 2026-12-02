@@ -35,6 +35,8 @@ bun run check:preview kryla-dobra-vnutrishnoho-svitu-git-<branch>-<hash>-shifted
 
 It prints the status and content type of `/health.json`, `/` and `/sw.js`, then reads `/version.json` and fails unless it names the expected commit — `--expect <sha>`, or the local `HEAD` by default. A `302` to `vercel.com/sso-api` means the secret is missing, wrong, or not enabled for that deployment.
 
+The same check runs on every pull request in `.github/workflows/preview-check.yml`: it reads the preview URL from the Vercel deployment GitHub records for the pull request's commit, so it checks that build rather than a branch alias, and it is inert (a notice, not a failure) until `VERCEL_AUTOMATION_BYPASS_SECRET` exists as a repository secret.
+
 A custom domain is not connected yet; when one is added in Vercel → Project → Settings → Domains, also add it to Supabase Auth → URL Configuration and update the canonical host.
 
 ## Database schema

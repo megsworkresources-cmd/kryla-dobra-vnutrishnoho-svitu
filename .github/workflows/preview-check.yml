@@ -1,0 +1,76 @@
+# Reads the Vercel preview for a pull request and runs the same checks production
+# gets: the routes an installed app depends on and the commit the build names.
+#
+# Preview deployments sit behind Vercel Authentication, so the job needs the
+# project's Protection Bypass for Automation secret. Without it there is nothing
+# to read, so the job says so and passes rather than failing every pull request.
+#
+# The URL is not assumed: it is read from the deployment Vercel records on this
+# commit, which pins the check to the build of this SHA instead of a branch alias
+# that may already point at a newer push.
+
+name: Preview check
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  deployments: read
+
+concurrency:
+  group: preview-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: github.event.pull_request.draft == false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Use Node.js 22.x
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.x
+          # The check installs no packages; skip npm cache autodetection.
+          package-manager-cache: false
+      - name: Note a missing bypass secret
+        if: env.BYPASS_SECRET == ''
+        run: |
+          echo "::notice::VERCEL_AUTOMATION_BYPASS_SECRET is not set, so the preview stays behind Vercel Authentication and this job has nothing to read. Save the project's Protection Bypass for Automation secret as a repository secret with that name."
+      - name: Find this commit's preview deployment
+        if: env.BYPASS_SECRET != ''
+        id: preview
+        run: |
+          for attempt in $(seq 1 18); do
+            ids=$(gh api "repos/${{ github.repository }}/deployments?sha=${{ github.sha }}&per_page=100" \
+              --jq '.[] | select(.environment | test("^Preview.*kryla-dobra-vnutrishnoho-svitu$")) | .id' || true)
+            for id in $ids; do
+              case "$id" in '' | *[!0-9]*) continue ;; esac
+              url=$(gh api "repos/${{ github.repository }}/deployments/$id/statuses?per_page=100" \
+                --jq '[.[] | select(.state == "success") | .environment_url | select(. != null)][0] // empty' || true)
+              case "$url" in
+                https://*)
+                  echo "url=$url" >> "$GITHUB_OUTPUT"
+                  echo "Preview: $url"
+                  exit 0
+                  ;;
+              esac
+            done
+            sleep 10
+          done
+          echo "::error::No successful Vercel preview deployment for ${{ github.sha }} appeared within three minutes. Check the Vercel checks on this pull request."
+          exit 1
+      - name: Check the preview
+        if: env.BYPASS_SECRET != ''
+        run: node scripts/check-preview.mjs "${{ steps.preview.outputs.url }}" --expect "${{ github.sha }}"
+        env:
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}

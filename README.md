@@ -16,7 +16,7 @@ Check the live page and all 18 recorded films after a deploy:
 bun run verify:deploy
 ```
 
-Vercel does not expose the `data-commit-sha` marker, so the check skips the commit comparison unless `--expect <sha>` is passed. Caregiver sign-in redirects use the current origin, so add **https://kryla-dobra-vnutrishnoho-svitu.vercel.app** to Supabase Auth → URL Configuration (Site URL and Redirect URLs).
+The check reads `/version.json` and fails unless it names the commit it is checking — `--expect <sha>`, or the local `HEAD` by default — so a deployment that is stale or serving a different build turns the run red instead of being skipped; `--skip-commit` opts out for a local preview that serves no such file. Caregiver sign-in redirects use the current origin, so add **https://kryla-dobra-vnutrishnoho-svitu.vercel.app** to Supabase Auth → URL Configuration (Site URL and Redirect URLs).
 
 The production check also probes Supabase Auth with an expired token: it confirms the Site URL fallback, the `/caregiver-login` and `/reset-password` callbacks, and that a foreign origin is rejected. It creates no account and sends no email. Pass `--skip-auth` to bypass it; a custom `--base` skips it automatically.
 

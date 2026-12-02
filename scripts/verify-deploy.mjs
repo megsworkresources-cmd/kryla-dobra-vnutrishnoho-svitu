@@ -8,8 +8,9 @@
  * that /sw.js is still served fresh and carries the takeover flags, that /health.json
  * reports the model
  * key and required database functions as present, and that every video record under
- * src/assets/video streams with HTTP 206 and its recorded byte size. When the
- * host exposes a deployment commit marker, it also checks that commit.
+ * src/assets/video streams with HTTP 206 and its recorded byte size. It also requires
+ * /version.json to name the commit being checked (--expect, else HEAD), so a stale or
+ * unexpected deployment fails instead of passing unlooked at.
  *
  * On the production URL it also probes Supabase Auth with an expired token to
  * confirm the Site URL and the signup/reset callbacks still point at this
@@ -54,7 +55,8 @@ if (values.help) {
   console.log(`Usage: node scripts/verify-deploy.mjs [options]
 
   --base <url>    Site to check (default: ${DEFAULT_BASE})
-  --expect <sha>  Commit the deployment must contain (requires a commit marker)
+  --expect <sha>  Commit /version.json must name (default: local HEAD); a different
+                  commit fails the check
   --skip-commit   Only check the page and video responses (local previews)
   --skip-auth     Skip the Supabase Auth redirect checks
   --skip-health   Skip the /health.json readiness check (local previews
@@ -83,16 +85,6 @@ function git(args) {
   }).trim();
 }
 
-function isAncestor(ancestor, descendant) {
-  try {
-    execFileSync("git", ["merge-base", "--is-ancestor", ancestor, descendant], { stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-const expectExplicit = Boolean(values.expect);
 let expected = values.expect;
 if (!values["skip-commit"] && !expected) {
   try {
@@ -463,20 +455,29 @@ if (values["skip-health"]) {
   }
 }
 
-if (!values["skip-commit"]) {
+/** The same commit, even when one side is abbreviated (7 characters or more). */
+function sameCommit(a, b) {
+  const x = a.toLowerCase();
+  const y = b.toLowerCase();
+  if (x === y) return true;
+  const [shorter, longer] = x.length <= y.length ? [x, y] : [y, x];
+  return shorter.length >= 7 && longer.startsWith(shorter);
+}
+
+if (!values["skip-commit"] && expected) {
+  // The page fetch above may have failed, and it is the only other reader of the
+  // marker: read it here too, because a deployment that cannot name its commit is
+  // exactly the stale case this check exists to catch.
+  deployed ??= await deployedCommitFromVersionFile();
   if (!deployed) {
-    if (expectExplicit) {
-      fail("deployed commit: --expect was given but this host exposes no commit marker");
-    } else {
-      console.log("• no commit marker at /version.json; skipping commit check");
-    }
-  } else if (expected && deployed === expected) {
-    pass(`deployed commit ${deployed.slice(0, 7)} matches HEAD`);
-  } else if (expected && isAncestor(expected, deployed)) {
-    pass(`deployed commit ${deployed.slice(0, 7)} includes ${expected.slice(0, 7)}`);
-  } else if (expected) {
     fail(
-      `deployed commit ${deployed.slice(0, 7)} is behind ${expected.slice(0, 7)} — deploy the current commit and retry`,
+      `deployed commit: ${base}/version.json does not name a commit, so this cannot be ${expected.slice(0, 7)} — the deployment is stale, missing the file, or blocked`,
+    );
+  } else if (sameCommit(deployed, expected)) {
+    pass(`deployed commit ${deployed.slice(0, 7)} matches ${expected.slice(0, 7)}`);
+  } else {
+    fail(
+      `deployed commit ${deployed.slice(0, 7)} does not match ${expected.slice(0, 7)} — the live site is stale or serving a different build`,
     );
   }
 }

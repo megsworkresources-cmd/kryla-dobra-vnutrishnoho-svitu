@@ -523,7 +523,14 @@ curl -fsS "https://kryla-dobra-vnutrishnoho-svitu.vercel.app/health.json?t=$(dat
 ```
 
 A non-null `runtimeProject` means no new deployment was made, not that the removal failed. `project` must stay on `pahlmmtskmlrhcuevdyc` and both functions must stay `true`, which proves the server still reaches the real database.
-4. `/version.json` then names the redeployed commit with a `builtAt` later than the previous one, and `bun run verify:deploy --expect "$(git rev-parse origin/main)"` is green, AI-off line included.
+4. `/version.json` then names the redeployed commit with a `builtAt` later than the previous one.
+
+```bash
+git fetch origin main
+bun run verify:deploy --expect "$(git rev-parse origin/main)"
+```
+
+On `main` as of 2026-12-02 this command is **red at the health step alone**, and that is expected: production runs AI-off with no model key, and the check on `main` predates that supported mode, so it reports `✗ health endpoint reports the app is not ready: LOVABLE_API_KEY is not set on the host` and exits 1 while every other line passes. PR #45 (open) teaches the check to accept the mode; after it merges the same command is green with `✓ health endpoint reports <project> reachable with its required database functions; AI is off because no model key is set on the host, so the app serves its written fallbacks`. Until then, either add `--skip-health` to the command above and read `/health.json` directly (step 3 does exactly that), or treat that single red line as the known state and stop chasing it.
 5. Sign in once on the site. Auth already preferred the build-time project (`auth-middleware.ts` → `supabaseProjectUrl()`), so a working login confirms nothing moved.
 
 **Domain unaffected — check after each step**

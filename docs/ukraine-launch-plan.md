@@ -536,6 +536,7 @@ Whether that run is green depends on the version of the check in your checkout, 
 - **An older checkout** — the merge before that change, or any branch cut from it — is red at the health step alone: `✗ health endpoint reports the app is not ready: LOVABLE_API_KEY is not set on the host`, exit 1, with every other line passing. That is the old check, not a failed cleanup: add `--skip-health` and read `/health.json` directly, as step 3 does.
 
 The commit line behaves the same in both: `/version.json` must name `origin/main`, or the run is red.
+
 5. Sign in once on the site. Auth already preferred the build-time project (`auth-middleware.ts` → `supabaseProjectUrl()`), so a working login confirms nothing moved.
 
 **Domain unaffected — check after each step**

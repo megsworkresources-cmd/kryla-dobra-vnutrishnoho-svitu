@@ -39,15 +39,11 @@ const { values, positionals } = parseArgs({
 });
 
 if (values.help || !positionals.length) {
-  console.log(`Usage: bun run check:preview <host> [options]
+  console.log(`Usage: bun run check:preview <host> [--expect <sha>]
 
-Reads a preview deployment, using VERCEL_AUTOMATION_BYPASS_SECRET when it is set
-so a deployment behind Vercel Authentication can be checked.
-
-  <host>          Preview host from the pull request's "Vercel Preview Comments"
-                  check run, e.g. kryla-dobra-vnutrishnoho-svitu-git-<branch>-<hash>.vercel.app
-  --expect <sha>  Commit /version.json must name (default: local HEAD)
-  -h, --help      Show this help`);
+Reads a preview deployment, sending VERCEL_AUTOMATION_BYPASS_SECRET when it is set
+so a deployment behind Vercel Authentication can be checked. The host is the one in
+the pull request's "Vercel Preview Comments" check run; --expect defaults to HEAD.`);
   process.exit(values.help ? 0 : 1);
 }
 
@@ -59,17 +55,14 @@ const fail = (message) => {
 };
 
 const raw = positionals[0].trim();
-let base;
+let origin;
 try {
-  base = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+  origin = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).origin;
 } catch {
   fail(`${raw} is not a host or URL`);
   console.error("1 check(s) failed.");
   process.exit(1);
 }
-base.pathname = base.pathname.replace(/\/+$/, "");
-base.search = "";
-base.hash = "";
 
 const bypass = (process.env["VERCEL_AUTOMATION_BYPASS_SECRET"] ?? "").trim();
 if (!bypass) {
@@ -91,7 +84,7 @@ function protectionHint(response) {
 async function request(pathname) {
   const headers = { "cache-control": "no-cache" };
   if (bypass) headers["x-vercel-protection-bypass"] = bypass;
-  return fetch(`${base.origin}${pathname}`, { headers, redirect: "manual" });
+  return fetch(`${origin}${pathname}`, { headers, redirect: "manual" });
 }
 
 const contentType = (response) =>
@@ -109,19 +102,18 @@ if (!expected) {
   }
 }
 
-console.log(`Checking ${base.origin}`);
+console.log(`Checking ${origin}`);
 console.log(`Expected commit: ${expected ?? "(not checked)"}\n`);
 
 const short = (sha) => sha.slice(0, 7);
 
-/** Accepts a full commit or an abbreviation of at least seven characters. */
-function commitMatches(deployed, wanted) {
+/** A full commit, or an abbreviation of seven characters or more on either side. */
+const commitMatches = (deployed, wanted) => {
   const d = deployed.toLowerCase();
   const w = wanted.toLowerCase();
-  if (d === w) return true;
   const [abbreviated, full] = d.length <= w.length ? [d, w] : [w, d];
-  return abbreviated.length >= 7 && full.startsWith(abbreviated);
-}
+  return abbreviated.length >= 7 ? full.startsWith(abbreviated) : d === w;
+};
 
 for (const route of ROUTES) {
   try {

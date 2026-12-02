@@ -106,7 +106,6 @@ if (!assets.length) fail("no video asset records found in src/assets/video");
 console.log(`Checking ${base}`);
 console.log(`Expected commit: ${expected ?? "(not checked)"}\n`);
 
-let deployed = null;
 try {
   const response = await fetch(`${base}/?deploy-check=${Date.now()}`, {
     headers: { "cache-control": "no-cache" },
@@ -116,9 +115,7 @@ try {
     fail(`page: expected 200, got ${response.status}`);
   } else {
     pass("page responds 200");
-    const html = await response.text();
-    deployed = (await deployedCommitFromVersionFile()) ?? null;
-    deployed ??= html.match(/data-commit-sha="([0-9a-f]{7,40})"/i)?.[1] ?? null;
+    await response.body?.cancel().catch(() => {});
   }
 } catch (error) {
   fail(`page: ${error.message}`);
@@ -412,10 +409,8 @@ if (values["skip-health"]) {
       const database = report?.database ?? {};
       const ai = report?.ai ?? {};
       const problems = [];
-      // AI off is a supported mode, not an unfinished deployment: without a key the
-      // app answers from its written fallbacks (prepared stories, catalogue answers,
-      // device speech) and says so on every surface. Losing the key is therefore not
-      // a deploy failure — it is daily operation the check names.
+      // AI off is a supported mode: the app serves written fallbacks and says so,
+      // so a missing key or AI_DISABLED is named rather than counted as broken.
       let aiMode = "";
       if (ai.enabled === true) {
         aiMode = "AI is available";
@@ -431,8 +426,7 @@ if (values["skip-health"]) {
       } else {
         problems.push("the health endpoint reports no ai section, so the AI mode is unknown");
       }
-      // Checked on its own: a production host that reports itself as preview is a
-      // misconfiguration whichever way AI is configured.
+      // Independent of AI: a production host calling itself preview is a misconfiguration.
       if (report?.environment && report.environment !== "production") {
         problems.push(`this deployment reports itself as ${report.environment}, not production`);
       }
@@ -475,10 +469,8 @@ function sameCommit(a, b) {
 }
 
 if (!values["skip-commit"] && expected) {
-  // The page fetch above may have failed, and it is the only other reader of the
-  // marker: read it here too, because a deployment that cannot name its commit is
-  // exactly the stale case this check exists to catch.
-  deployed ??= await deployedCommitFromVersionFile();
+  // A deployment that cannot name its commit is exactly the stale case.
+  const deployed = await deployedCommitFromVersionFile();
   if (!deployed) {
     fail(
       `deployed commit: ${base}/version.json does not name a commit, so this cannot be ${expected.slice(0, 7)} — the deployment is stale, missing the file, or blocked`,

@@ -47,7 +47,7 @@ Snapshot first taken 2026-11-17; the privacy, AI, deletion, analytics, third-par
 | Privacy page | `/privacy` (UA/EN) describes device storage and the offline page cache, no analytics or tracking, Vercel and Supabase access logs, self-hosted fonts/music/film, the adult account (email, password hash, usage counters), named AI models, answer reports and deletion. Names the controller only as a private individual, with no name and no country (the owner asked for the personal details to be removed), and gives the only contact mailbox for data requests (megsworkresources@gmail.com) as a working `mailto:` link | V |
 | Analytics | None: the deployed page loads only the app bundle — no analytics, advertising or tracking script and no tracking cookie. The `__lovableEvents` hooks in `webmcp-telemetry.ts` / `lovable-error-reporting.ts` stay inert without a Lovable-injected script | V |
 | Third parties | Vercel (pages, access logs), Supabase / Lovable Cloud (auth, database), Lovable AI gateway → Anthropic (stories), OpenAI (helper), Google (voice). Fonts, music and film are same-origin files under `public/`, so no third-party font or media host is contacted; outside links open only behind `GrownUpLink` | V |
-| Hosting topology | Two Vercel projects build this repository (verified 2026-12-02 from the live HTTP responses and the commit statuses on `794bf58`). `kryla-dobra-vnutrishnoho-svitu` (`prj_Tye0h7…`) serves `kryla-dobra-vnutrishnoho-svitu.vercel.app`; `kryla-dobra-vnutrishnoho-svitu-bxwm` (`prj_7YKQTm…`) also builds every push to `main`, and keeps its own public production copy at `kryla-dobra-vnutrishnoho-svitu-bxwm.vercel.app` with different chunk hashes and a different asset graph from the same commit. Both report the same `/version.json` commit and the same Supabase project, so the commit alone cannot tell them apart, and no CI check watches the second | V |
+| Hosting topology | Two Vercel projects build this repository (verified 2026-12-02 from the live HTTP responses and the commit statuses on `794bf58`). `kryla-dobra-vnutrishnoho-svitu` (`prj_Tye0h7…`) serves `kryla-dobra-vnutrishnoho-svitu.vercel.app`; `kryla-dobra-vnutrishnoho-svitu-bxwm` (`prj_7YKQTm…`) also builds every push to `main`, and keeps its own public production copy at `kryla-dobra-vnutrishnoho-svitu-bxwm.vercel.app` with different chunk hashes and a different asset graph from the same commit. Both report the same `/version.json` commit and the same Supabase project, so the commit alone cannot tell them apart, and no CI check watches the second. Retirement procedure and post-checks: [§6.1](#61-runbook-vercel-cleanup) | V |
 | Agent access | OAuth MCP exposing catalog data only; browser WebMCP map-only | V |
 | Media | Several full story films generated; 5 story films and 6 character clips still short loops (roadmap open) | V |
 | Devices | No physical iPhone/Android testing performed to date | M |
@@ -463,8 +463,8 @@ Status values: Not started · In progress · Blocked · Done · Deferred.
 | P0 | C2.1 Controller + contact on privacy page | F | Done | Done 2026-12-01: `/privacy` opens with the controller described only as a private individual (name and country removed at the owner's request), the contact mailbox as a `mailto:` link and a pointer to the deletion page; no details invented | |
 | P0 | C3 Safety triage owner named, contact routed, one drill completed | F, D | In progress | C3.6.1 done 2026-12-01 (owner and backup recorded role-only in C3.1); the hourly report dispatch now runs from pg_cron (`report-watch-dispatch`, :07) instead of GitHub's scheduler, and needs the Vault secret `github_report_watch_token`. The C3.6.3 drill ran steps 1–8 on 2026-12-01 (insert to issue in 9 s, marked and deleted, issue closed by itself) but **step 9 failed**: the published mailbox has no `TK-safety` label and moves recent mail to Trash, so the contact route is not live yet | |
 | P0 | Apply `20261130190000` delete scope, then restore the wider deletion wording on `/privacy` | D | Done | Applied to `pahlmmtskmlrhcuevdyc` on 2026-11-30 through the Supabase integration; wording restored in the same change | |
-| P0 | Clean up the stale `SUPABASE_URL` on Vercel (`vnfroqbkxvomvgtamnpf.supabase.co`). It is **not** the AI fault: `src/lib/supabase-env.ts` prefers the build-time `pahlmmtskmlrhcuevdyc.supabase.co` project the browser signs in to, and only warns about the runtime value, so auth already uses the right database. **Verified 2026-12-02 — diagnostic only:** the variable is set on the serving project alone, `/health.json` reports it as `runtimeProject` with `runtimeOverride:true` and the server logs one warning. It cannot deploy anything, and the one module that reads `process.env.SUPABASE_URL` directly (`src/integrations/supabase/client.server.ts`) is imported by nothing in `src` — `src/test/service-role-client-guard.test.ts` keeps it that way. It would become a real hazard only if the committed `VITE_SUPABASE_URL` ever disappeared, which would let the stale host take over | D | Not started | Vercel env `SUPABASE_URL` | |
-| P1 | Retire, or deliberately repurpose, the duplicate Vercel project `kryla-dobra-vnutrishnoho-svitu-bxwm` (`prj_7YKQTm…`) | D | Not started | Vercel dashboard. **Verified 2026-12-02:** it builds every push to `main` on its own — two `Vercel – <project>` statuses on `794bf58`, success at 01:50:09 for the serving project and 01:52:00 for `-bxwm` — and keeps a public production copy of the site at `kryla-dobra-vnutrishnoho-svitu-bxwm.vercel.app` whose `/`, `/sw.js` and chunk names differ from the domain's build of the same commit. It cannot take the production domain while the first project owns it, but it doubles every build and leaves a second public copy of a children's site online that no check watches | |
+| P0 | Clean up the stale `SUPABASE_URL` on Vercel (`vnfroqbkxvomvgtamnpf.supabase.co`). It is **not** the AI fault: `src/lib/supabase-env.ts` prefers the build-time `pahlmmtskmlrhcuevdyc.supabase.co` project the browser signs in to, and only warns about the runtime value, so auth already uses the right database. **Verified 2026-12-02 — diagnostic only:** the variable is set on the serving project alone, `/health.json` reports it as `runtimeProject` with `runtimeOverride:true` and the server logs one warning. It cannot deploy anything, and the one module that reads `process.env.SUPABASE_URL` directly (`src/integrations/supabase/client.server.ts`) is imported by nothing in `src` — `src/test/service-role-client-guard.test.ts` keeps it that way. It would become a real hazard only if the committed `VITE_SUPABASE_URL` ever disappeared, which would let the stale host take over. Removal procedure and its confirmation: [§6.1](#61-runbook-vercel-cleanup) | D | Not started | Vercel env `SUPABASE_URL` | |
+| P1 | Retire, or deliberately repurpose, the duplicate Vercel project `kryla-dobra-vnutrishnoho-svitu-bxwm` (`prj_7YKQTm…`) | D | Not started | Vercel dashboard. **Verified 2026-12-02:** it builds every push to `main` on its own — two `Vercel – <project>` statuses on `794bf58`, success at 01:50:09 for the serving project and 01:52:00 for `-bxwm` — and keeps a public production copy of the site at `kryla-dobra-vnutrishnoho-svitu-bxwm.vercel.app` whose `/`, `/sw.js` and chunk names differ from the domain's build of the same commit. It cannot take the production domain while the first project owns it, but it doubles every build and leaves a second public copy of a children's site online that no check watches. Retirement procedure and its confirmation: [§6.1](#61-runbook-vercel-cleanup) | |
 | P0 | Set `LOVABLE_API_KEY` on the host. AI-off is now a complete, honest mode (2026-11-30): the helper answers from the catalogue with a trusted-adult path, stories and voices skip the quota charge, and every surface says when the app-written fallback is in use. The key is still required for generated stories, model answers and natural voices | D | Blocked | `LOVABLE_API_KEY` | |
 | P0 | C2.2 Legal review of privacy & data flows | L | Not started | counsel engaged | |
 | P0 | C2.3 AI helper scope for children | F, L | Not started | decision | |
@@ -481,6 +481,60 @@ Status values: Not started · In progress · Blocked · Done · Deferred.
 | P2 | B13 Remaining 11 films | F | Blocked | credits | |
 
 **Weekly review (every Monday, 30 min):** Founder chairs; review P0 status, new incidents, KPI table (visits, installs [M via analytics], active pilot families, satisfaction, defects open, partner pipeline), decide next week's top 3. Monthly: legal/safety review and funding pipeline.
+
+### 6.1 Runbook: Vercel cleanup
+
+Two dashboard jobs, in this order: retire the duplicate project, then clear the stale runtime URL. Finish the first and run its checks before starting the second, so that if the domain ever misbehaves the most recent change explains it. Every confirmation below reads the public endpoints, so the runbook stays testable without access to the dashboard.
+
+Preconditions, recorded 2026-12-02: both projects sit in the `shiftedtone` team scope; `kryla-dobra-vnutrishnoho-svitu` (`prj_Tye0h7…`) owns the production host and `kryla-dobra-vnutrishnoho-svitu-bxwm` (`prj_7YKQTm…`) owns only its own auto host. Baseline the same day: DNS answers `216.198.79.195` and `64.29.17.195`; TLS is `CN=*.vercel.app` from Google Trust Services WR1, valid to 2027-01-29; `/` answers `200` with `server: Vercel`; `/version.json` names commit `794bf589a4dd…`.
+
+**Step 1 — delete `kryla-dobra-vnutrishnoho-svitu-bxwm`**
+
+1. Open `…/kryla-dobra-vnutrishnoho-svitu-bxwm/settings/domains`. Only `kryla-dobra-vnutrishnoho-svitu-bxwm.vercel.app` may be listed. If the production host appears there, stop — the wrong project is open.
+2. Same project, **Settings** → **Delete Project**, type the project name to confirm, delete.
+3. Confirm the duplicate is gone and the domain is untouched:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' https://kryla-dobra-vnutrishnoho-svitu-bxwm.vercel.app/  # 404 (DEPLOYMENT_NOT_FOUND) after; 200 before
+curl -fsS https://kryla-dobra-vnutrishnoho-svitu.vercel.app/version.json                            # same commit and builtAt as before the deletion
+```
+
+4. The next push carries two Vercel statuses instead of three:
+
+```bash
+curl -s "https://api.github.com/repos/megsworkresources-cmd/kryla-dobra-vnutrishnoho-svitu/commits/$(git rev-parse HEAD)/statuses" \
+  | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log([...new Set(JSON.parse(s).map(x=>x.context))].sort().join("\n")))'
+# Vercel Deployments – shiftedtone
+# Vercel – kryla-dobra-vnutrishnoho-svitu
+```
+
+Statuses on older commits keep a `Vercel – kryla-dobra-vnutrishnoho-svitu-bxwm` entry; that is history, not a live deployment.
+
+**Step 2 — remove the stale `SUPABASE_URL` from the serving project**
+
+1. Open `…/kryla-dobra-vnutrishnoho-svitu/settings/environment-variables`. Remove every row keyed `SUPABASE_URL` (value `https://vnfroqbkxvomvgtamnpf.supabase.co`), and `SUPABASE_PUBLISHABLE_KEY` if present — the same stale pair. Keep `SUPABASE_SERVICE_ROLE_KEY`.
+2. Redeploy the newest Production deployment (deployments list → **Redeploy**). Existing deployments keep the environment they were built with, so without a new deployment the variable stays live.
+3. Confirm what the running function actually sees:
+
+```bash
+curl -fsS "https://kryla-dobra-vnutrishnoho-svitu.vercel.app/health.json?t=$(date +%s)" \
+  | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.stringify(JSON.parse(s).database,null,2)))'
+# runtimeProject: null, runtimeOverride: false, project: pahlmmtskmlrhcuevdyc.supabase.co, reachable: true, both functions true
+```
+
+A non-null `runtimeProject` means no new deployment was made, not that the removal failed. `project` must stay on `pahlmmtskmlrhcuevdyc` and both functions must stay `true`, which proves the server still reaches the real database.
+4. `/version.json` then names the redeployed commit with a `builtAt` later than the previous one, and `bun run verify:deploy --expect "$(git rev-parse origin/main)"` is green, AI-off line included.
+5. Sign in once on the site. Auth already preferred the build-time project (`auth-middleware.ts` → `supabaseProjectUrl()`), so a working login confirms nothing moved.
+
+**Domain unaffected — check after each step**
+
+```bash
+curl -sS -o /dev/null -w 'root: %{http_code}\n' https://kryla-dobra-vnutrishnoho-svitu.vercel.app/
+getent hosts kryla-dobra-vnutrishnoho-svitu.vercel.app
+curl -sS -o /dev/null -w 'health: %{http_code}\n' https://kryla-dobra-vnutrishnoho-svitu.vercel.app/health.json
+```
+
+Expected: `root: 200`, the two IPs above, `health: 200`, and the serving project's **Settings → Domains** still showing `kryla-dobra-vnutrishnoho-svitu.vercel.app` as *Valid Configuration*. A deleted project cannot detach another project's alias and an environment variable cannot change routing, so a failure here means the wrong project was open. Vercel's recovery window for a deleted project is not documented in this plan; the domains pre-check is the real guard.
 
 ---
 

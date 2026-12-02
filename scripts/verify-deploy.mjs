@@ -6,8 +6,8 @@
  * section written in src/routes/privacy.tsx, that each page names itself canonical,
  * that /sitemap.xml still lists the public pages on the host /robots.txt advertises,
  * that /sw.js is still served fresh and carries the takeover flags, that /health.json
- * reports the model
- * key and required database functions as present, and that every video record under
+ * reports the database reachable with its required functions and names the AI mode
+ * (AI off is a supported mode, not a failure), and that every video record under
  * src/assets/video streams with HTTP 206 and its recorded byte size. It also requires
  * /version.json to name the commit being checked (--expect, else HEAD), so a stale or
  * unexpected deployment fails instead of passing unlooked at.
@@ -410,20 +410,30 @@ if (values["skip-health"]) {
     } else {
       const report = await response.json();
       const database = report?.database ?? {};
+      const ai = report?.ai ?? {};
       const problems = [];
-      if (report?.ai?.disabled === true) {
-        // The operator's switch wins over a missing key, so name it first: during
-        // containment this is the intended state, not a broken deployment.
-        problems.push("AI_DISABLED is set on this deployment; remove it to restore AI");
-      } else if (report?.ai?.providerKey !== true) {
-        problems.push("LOVABLE_API_KEY is not set on the host");
-      } else if (report?.ai?.enabled === false) {
-        // A key that is present but switched off is a misconfiguration on the
-        // production host: preview deployments and AI_DISABLED must not serve it.
-        problems.push(
-          `AI is switched off on this deployment (${report.ai.offReason ?? "unknown reason"})`,
-        );
-      } else if (report?.environment && report.environment !== "production") {
+      // AI off is a supported mode, not an unfinished deployment: without a key the
+      // app answers from its written fallbacks (prepared stories, catalogue answers,
+      // device speech) and says so on every surface. Losing the key is therefore not
+      // a deploy failure — it is daily operation the check names.
+      let aiMode = "";
+      if (ai.enabled === true) {
+        aiMode = "AI is available";
+      } else if (ai.disabled === true || ai.offReason === "disabled") {
+        aiMode = "AI is off because AI_DISABLED is set on this deployment (containment mode)";
+      } else if (ai.offReason === "no_key") {
+        aiMode =
+          "AI is off because no model key is set on the host, so the app serves its written fallbacks";
+      } else if (ai.enabled === false) {
+        // Any other reason (a preview deployment labelling itself production, or a
+        // reason this check has never seen) is a state nobody chose, so it stays red.
+        problems.push(`AI is off for an unexpected reason (${ai.offReason ?? "none reported"})`);
+      } else {
+        problems.push("the health endpoint reports no ai section, so the AI mode is unknown");
+      }
+      // Checked on its own: a production host that reports itself as preview is a
+      // misconfiguration whichever way AI is configured.
+      if (report?.environment && report.environment !== "production") {
         problems.push(`this deployment reports itself as ${report.environment}, not production`);
       }
       if (database.reachable !== true) {
@@ -446,7 +456,7 @@ if (values["skip-health"]) {
         fail(`health endpoint reports the app is not ready: ${problems.join("; ")}`);
       } else {
         pass(
-          `health endpoint reports the model key and required database functions present on ${database.project ?? "the configured project"}`,
+          `health endpoint reports ${database.project ?? "the configured project"} reachable with its required database functions; ${aiMode}`,
         );
       }
     }

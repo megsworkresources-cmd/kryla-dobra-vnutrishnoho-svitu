@@ -16,11 +16,26 @@ Check the live page and all 18 recorded films after a deploy:
 bun run verify:deploy
 ```
 
-Vercel does not expose the `data-commit-sha` marker, so the check skips the commit comparison unless `--expect <sha>` is passed. Caregiver sign-in redirects use the current origin, so add **https://kryla-dobra-vnutrishnoho-svitu.vercel.app** to Supabase Auth → URL Configuration (Site URL and Redirect URLs).
+The check reads `/version.json` and fails unless it names the commit it is checking — `--expect <sha>`, or the local `HEAD` by default — so a deployment that is stale or serving a different build turns the run red instead of being skipped; `--skip-commit` opts out for a local preview that serves no such file. Caregiver sign-in redirects use the current origin, so add **https://kryla-dobra-vnutrishnoho-svitu.vercel.app** to Supabase Auth → URL Configuration (Site URL and Redirect URLs).
 
 The production check also probes Supabase Auth with an expired token: it confirms the Site URL fallback, the `/caregiver-login` and `/reset-password` callbacks, and that a foreign origin is rejected. It creates no account and sends no email. Pass `--skip-auth` to bypass it; a custom `--base` skips it automatically.
 
 The same check runs daily at 06:17 UTC in GitHub Actions (`.github/workflows/deploy-health.yml`) and can be started manually from the Actions tab with **Run workflow**. If it fails, the workflow opens or updates a GitHub issue assigned to the repository owner, so GitHub’s usual issue notifications apply; close the issue once the check is green.
+
+### Checking a protected preview
+
+Preview deployments sit behind Vercel Authentication, so an unauthenticated `curl` gets a `302` to `vercel.com/sso-api` on every path and tells you nothing about the build. To read one from a terminal:
+
+1. Vercel → Project → Settings → **Deployment Protection** → **Protection Bypass for Automation**: create the secret, and save the value as `VERCEL_AUTOMATION_BYPASS_SECRET` (a project secret, never in the repository).
+2. Take the host from the pull request’s `Vercel Preview Comments` check run, or from the Vercel dashboard.
+
+```sh
+bun run check:preview kryla-dobra-vnutrishnoho-svitu-git-<branch>-<hash>-shiftedtone.vercel.app
+```
+
+It prints the status and content type of `/health.json`, `/` and `/sw.js`, then reads `/version.json` and fails unless it names the expected commit — `--expect <sha>`, or the local `HEAD` by default. A `302` to `vercel.com/sso-api` means the secret is missing, wrong, or not enabled for that deployment.
+
+The same check runs on every pull request in `.github/workflows/preview-check.yml`: it reads the preview URL from the Vercel deployment GitHub records for the pull request's commit, so it checks that build rather than a branch alias, and it is inert (a notice, not a failure) until `VERCEL_AUTOMATION_BYPASS_SECRET` exists as a repository secret.
 
 A custom domain is not connected yet; when one is added in Vercel → Project → Settings → Domains, also add it to Supabase Auth → URL Configuration and update the canonical host.
 

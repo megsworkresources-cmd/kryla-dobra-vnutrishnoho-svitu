@@ -32,9 +32,10 @@ jobs:
           # This check installs no packages; skip npm cache autodetection.
           package-manager-cache: false
       - name: Wait for this commit to go live
-        # A push starts a Vercel build; checking before it lands would report the
-        # previous commit. Poll the build's own commit marker, then verify it.
-        if: github.event_name == 'push'
+        # Any trigger can land in the gap between a merge and its Vercel build, so
+        # every event waits until the marker names this commit before verifying. On a
+        # stale deployment this step is what goes red, after ten minutes, instead of
+        # the check failing on a build that was still in flight.
         run: |
           for attempt in $(seq 1 60); do
             live=$(curl -fsS "https://kryla-dobra-vnutrishnoho-svitu.vercel.app/version.json?deploy-check=$attempt" 2>/dev/null \

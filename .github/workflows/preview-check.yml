@@ -1,0 +1,82 @@
+# Reads the Vercel preview for a pull request and runs the same checks production
+# gets: the routes an installed app depends on and the commit the build names.
+#
+# Preview deployments sit behind Vercel Authentication, so the job needs the
+# project's Protection Bypass for Automation secret. Without it there is nothing
+# to read, so the job says so and passes rather than failing every pull request.
+#
+# The URL is not assumed: it is read from the deployment Vercel records for the
+# pull request's head commit, which pins the check to that build instead of a
+# branch alias that may already point at a newer push.
+
+name: Preview check
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  deployments: read
+
+concurrency:
+  group: preview-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: github.event.pull_request.draft == false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      # Vercel deploys the pull request head. github.sha is GitHub's synthetic merge
+      # commit for pull_request events, and Vercel never records a deployment on it.
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Use Node.js 22.x
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.x
+          # The check installs no packages; skip npm cache autodetection.
+          package-manager-cache: false
+      - name: Note a missing bypass secret
+        if: env.VERCEL_AUTOMATION_BYPASS_SECRET == ''
+        run: |
+          echo "::notice::VERCEL_AUTOMATION_BYPASS_SECRET is not set, so the preview stays behind Vercel Authentication and this job has nothing to read. Save the project's Protection Bypass for Automation secret as a repository secret with that name."
+      - name: Find this pull request's preview deployment
+        if: env.VERCEL_AUTOMATION_BYPASS_SECRET != ''
+        id: preview
+        run: |
+          # Vercel records the deployment when the build finishes and marks it ready a
+          # second later, so this waits for the build rather than for the event.
+          # Only the serving project posts these deployments: the duplicate -bxwm
+          # project posts commit statuses, not deployments, so a Preview deployment on
+          # the head commit is the one this secret can read. If -bxwm ever starts
+          # posting deployments, the check fails on its 302 and points at the secret;
+          # exclude its environment here then.
+          for attempt in $(seq 1 30); do
+            id=$(gh api "repos/${{ github.repository }}/deployments?sha=$HEAD_SHA&per_page=100" \
+              --jq '[.[] | select(.environment | startswith("Preview"))][0].id // empty') || id=""
+            url=""
+            if [ -n "$id" ]; then
+              url=$(gh api "repos/${{ github.repository }}/deployments/$id/statuses?per_page=100" \
+                --jq '[.[] | select(.state == "success")][0].environment_url // empty') || url=""
+            fi
+            if [ -n "$url" ]; then
+              printf 'url=%s\n' "$url" >> "$GITHUB_OUTPUT"
+              echo "Preview: $url"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::No successful preview deployment for $HEAD_SHA appeared within five minutes. If Vercel's build failed, read its check on the pull request."
+          exit 1
+      - name: Check the preview
+        if: env.VERCEL_AUTOMATION_BYPASS_SECRET != ''
+        run: node scripts/check-preview.mjs "${{ steps.preview.outputs.url }}" --expect "$HEAD_SHA"

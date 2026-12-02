@@ -25,16 +25,28 @@ test("the production build installs its worker, controls the page and reopens it
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, {
     timeout: 30_000,
   });
+  const shipped = new URL("/sw.js", baseURL).href;
+  // Being controlled and finishing activation are two moments, not one: the controller can
+  // already be the shipped worker while it is still `activating`, so poll for the state
+  // instead of reading it once.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const registration = await navigator.serviceWorker.getRegistration();
+          return registration?.active?.state ?? null;
+        }),
+      { timeout: 30_000 },
+    )
+    .toBe("activated");
   const worker = await page.evaluate(async () => {
     const registration = await navigator.serviceWorker.getRegistration();
     return {
       script: registration?.active?.scriptURL ?? null,
-      state: registration?.active?.state ?? null,
       controller: navigator.serviceWorker.controller?.scriptURL ?? null,
     };
   });
-  const shipped = new URL("/sw.js", baseURL).href;
-  expect(worker).toEqual({ script: shipped, state: "activated", controller: shipped });
+  expect(worker).toEqual({ script: shipped, controller: shipped });
 
   // That worker precached this build's own assets and the offline page.
   const precache = await page.evaluate(async () => {

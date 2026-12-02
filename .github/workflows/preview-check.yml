@@ -58,8 +58,8 @@ jobs:
           # Only the serving project posts these deployments: the duplicate -bxwm
           # project posts commit statuses, not deployments, so a Preview deployment on
           # the head commit is the one this secret can read. If -bxwm ever starts
-          # posting deployments, the 302 hint below will name the secret instead; then
-          # exclude its environment here.
+          # posting deployments, the check fails on its 302 and points at the secret;
+          # exclude its environment here then.
           for attempt in $(seq 1 30); do
             id=$(gh api "repos/${{ github.repository }}/deployments?sha=$HEAD_SHA&per_page=100" \
               --jq '[.[] | select(.environment | startswith("Preview"))][0].id // empty') || id=""

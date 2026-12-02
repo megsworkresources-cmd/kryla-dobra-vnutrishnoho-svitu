@@ -30,16 +30,10 @@ Preview deployments sit behind Vercel Authentication, so an unauthenticated `cur
 2. Take the host from the pull request’s `Vercel Preview Comments` check run, or from the Vercel dashboard.
 
 ```sh
-PREVIEW=kryla-dobra-vnutrishnoho-svitu-git-<branch>-<hash>-shiftedtone.vercel.app
-BYPASS="$VERCEL_AUTOMATION_BYPASS_SECRET"
-
-curl -fsS -H "x-vercel-protection-bypass: $BYPASS" "https://$PREVIEW/health.json"
-curl -sS -o /dev/null -w '%{http_code} %{content_type}\n' -H "x-vercel-protection-bypass: $BYPASS" "https://$PREVIEW/"
-curl -sS -o /dev/null -w '%{http_code} %{content_type} %{size_download}\n' -H "x-vercel-protection-bypass: $BYPASS" "https://$PREVIEW/sw.js"
-curl -fsS -H "x-vercel-protection-bypass: $BYPASS" "https://$PREVIEW/version.json"
+bun run check:preview kryla-dobra-vnutrishnoho-svitu-git-<branch>-<hash>-shiftedtone.vercel.app
 ```
 
-A working preview answers `/health.json` with JSON and a `checkedAt` from the current minute, `/` with `200 text/html`, `/sw.js` with `200` and about 9 KB of JavaScript, and `/version.json` with the pull request’s head commit — that last one proves the preview is the commit you think it is. Still getting a `302` means the secret is missing, wrong, or not enabled for that deployment.
+It prints the status and content type of `/health.json`, `/` and `/sw.js`, then reads `/version.json` and fails unless it names the expected commit — `--expect <sha>`, or the local `HEAD` by default. A `302` to `vercel.com/sso-api` means the secret is missing, wrong, or not enabled for that deployment.
 
 A custom domain is not connected yet; when one is added in Vercel → Project → Settings → Domains, also add it to Supabase Auth → URL Configuration and update the canonical host.
 

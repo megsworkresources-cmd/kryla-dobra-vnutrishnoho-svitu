@@ -46,37 +46,3 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
-
-  pwa-update:
-    # The service worker in a real browser, two ways. A second build of the worker must
-    # replace the installed one and reload the open page exactly once, or a phone keeps the
-    # previous deploy's stylesheet. And the app that actually ships must install its own
-    # worker, control the page and reopen it with the network off, so the suite also builds
-    # a production bundle and runs its own Nitro node server. No project env and no
-    # deployed site are needed.
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-
-    env:
-      CI: "true"
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-      - name: Install Chromium and its system libraries
-        run: bunx playwright install --with-deps chromium
-      - name: Replace an installed worker, then reopen the shipped build offline
-        run: bun run test:pwa
-      - name: Keep the trace when the upgrade check fails
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: pwa-update-trace
-          path: test-results/
-          retention-days: 7

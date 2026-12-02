@@ -1,0 +1,48 @@
+# The service worker in a real Chromium, two ways: a second build must replace the
+# installed worker and reload the open page exactly once, and the app that actually ships
+# must install its own worker and reopen a page with the network off.
+#
+# On every push to main, so a merge that breaks the shipped worker is caught here instead
+# of on a phone that keeps the previous deploy's stylesheet. Kept out of e2e-webkit.yml on
+# purpose: that workflow's WebKit job plays films against the deployed site, while this
+# suite needs neither WebKit nor a deployed URL — it builds its own production bundle and
+# serves it with Nitro's node server.
+
+name: PWA update
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pwa-update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      CI: "true"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Install Chromium and its system libraries
+        run: bunx playwright install --with-deps chromium
+      - name: Replace an installed worker, then reopen the shipped build offline
+        run: bun run test:pwa
+      - name: Keep the trace when the upgrade check fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pwa-update-trace
+          path: test-results/
+          retention-days: 7

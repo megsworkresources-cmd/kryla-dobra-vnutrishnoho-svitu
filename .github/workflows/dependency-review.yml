@@ -11,6 +11,20 @@ name: 'Dependency review'
 on:
   pull_request:
     branches: [ "main" ]
+  # Recovery path for a dropped pull_request event, the way node.js.yml has one: during an
+  # Actions incident GitHub can drop the event, and then nothing ever reviews that change.
+  # GitHub dispatches a workflow only against a branch or tag (never a raw SHA) and takes the
+  # workflow file from that ref, so dispatch this from `main` and name the pull request's
+  # commits in the inputs. Inputs fall back to the pull-request payload below, so the normal
+  # path is untouched.
+  workflow_dispatch:
+    inputs:
+      base-ref:
+        description: 'Base commit to compare against, full 40-character SHA (the merge base on main).'
+        required: true
+      head-ref:
+        description: "The pull request's head commit, full 40-character SHA."
+        required: true
 
 # If using a dependency submission action in this workflow this permission will need to be set to:
 #
@@ -33,7 +47,14 @@ jobs:
         uses: actions/dependency-review-action@v5
         # Commonly enabled options, see https://github.com/actions/dependency-review-action#configuration-options for all available options.
         with:
-          comment-summary-in-pr: always
+          # There is no pull request to comment on when the workflow is dispatched by hand.
+          comment-summary-in-pr: ${{ github.event_name == 'pull_request' && 'always' || 'never' }}
+          # A pull_request run reads these from the event; the expressions resolve to exactly
+          # those SHAs there. On workflow_dispatch they are the inputs that name the change
+          # under review. Full SHAs only: an abbreviated one can be shadowed by a branch of
+          # the same name and silently compare nothing.
+          base-ref: ${{ inputs['base-ref'] || github.event.pull_request.base.sha }}
+          head-ref: ${{ inputs['head-ref'] || github.event.pull_request.head.sha }}
         #   fail-on-severity: moderate
         #   deny-licenses: GPL-1.0-or-later, LGPL-2.0-or-later
         #   retry-on-snapshot-warnings: true

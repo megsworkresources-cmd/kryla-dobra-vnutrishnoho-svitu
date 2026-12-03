@@ -252,6 +252,7 @@ export type Database = {
         Args: { p_message: string; p_url: string }
         Returns: Json
       }
+      deploy_alert_url: { Args: { p_url: string }; Returns: string }
       deploy_health_alert_kind: { Args: never; Returns: string[] }
       dispatch_report_watch: { Args: never; Returns: string }
       fire_deploy_health_probe: { Args: never; Returns: number }

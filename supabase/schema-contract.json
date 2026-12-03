@@ -277,6 +277,7 @@
         "net.http_post",
         "deploy_health_alert_kind",
         "deploy_alert_body",
+        "deploy_alert_url",
         "no_channel",
         "net._http_response"
       ]
@@ -302,6 +303,14 @@
       "config": [],
       "grants": { "anon": [], "authenticated": [] },
       "bodyMustInclude": ["discord.com/api/webhooks", "ntfy", "jsonb_build_object"]
+    },
+    "public.deploy_alert_url(text)": {
+      "returns": "text",
+      "security": "INVOKER",
+      "volatility": "IMMUTABLE",
+      "config": [],
+      "grants": { "anon": [], "authenticated": [] },
+      "bodyMustInclude": ["ntfy", "https?://", "regexp_replace"]
     },
     "public.reserve_ai_credit(text,numeric,numeric,numeric,numeric)": {
       "returns": "TABLE(allowed boolean, reason text, user_used numeric, global_used numeric)",

@@ -1,0 +1,58 @@
+#!/usr/bin/env node
+/**
+ * Notices an hourly production probe that stopped, or a live site that fell behind main,
+ * without a password.
+ *
+ * `deploy-health-probe` is a pg_cron job (migration `20261203042000`) that fetches
+ * production's `/version.json` and main's head from GitHub's public API every hour at :47,
+ * then compares them — no GitHub token and no workflow dispatch, so nothing can be blocked
+ * by a missing Vault secret. The view `public.deploy_health_probe_health` exposes the last
+ * settled verdict and the day's counts: two public commit shas and an HTTP status, never
+ * page content or account data.
+ *
+ *   node scripts/deploy-health-probe-health.mjs
+ *
+ * Exit codes: 0 when production is the commit main says it is (or the only difference is a
+ * merge too recent to have shipped); 1 when the job stopped, production is stale, the site
+ * did not answer, or GitHub's answer could not be read.
+ */
+import { evaluateDeployProbeHealth } from "./deploy-health-probe-core.mjs";
+import { readPublicView } from "./public-view.mjs";
+
+let rows;
+try {
+  rows = await readPublicView("deploy_health_probe_health");
+} catch (error) {
+  console.error(`Probe health could not be read: ${error.message}`);
+  console.error(
+    "Apply supabase/migrations/20261203042000_deploy_health_probe.sql and check the grant on public.deploy_health_probe_health.",
+  );
+  process.exit(1);
+}
+
+const latest = rows[0];
+const verdict = evaluateDeployProbeHealth({
+  lastStatus: latest?.["last_status"],
+  lastProbeAt: latest?.["last_probe_at"],
+  lastCheckedAt: latest?.["last_checked_at"],
+  lastDeployedCommit: latest?.["last_deployed_commit"],
+  lastMainCommit: latest?.["last_main_commit"],
+  lastMainCommittedAt: latest?.["last_main_committed_at"],
+  lastDetail: latest?.["last_detail"],
+  probes24h: latest?.["probes_24h"],
+  inSync24h: latest?.["in_sync_24h"],
+});
+
+if (verdict.ok) {
+  console.log(verdict.line);
+  process.exit(0);
+}
+
+for (const problem of verdict.problems) console.error(`✗ ${problem}`);
+console.error(
+  "The hourly probe is pg_cron job deploy-health-probe; check it with: select jobname, schedule, active from cron.job where jobname like 'deploy-health-probe%';",
+);
+console.error(
+  "And its answers with: select fired_at, settled_at, status, deployed_commit, main_commit, detail from public.deploy_health_probes order by fired_at desc limit 10;",
+);
+process.exit(1);

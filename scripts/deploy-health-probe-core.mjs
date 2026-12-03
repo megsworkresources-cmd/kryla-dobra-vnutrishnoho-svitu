@@ -1,0 +1,164 @@
+/**
+ * Whether the hourly production probe is doing its job, kept free of I/O so the decision
+ * can be tested without a database.
+ *
+ * pg_cron job `deploy-health-probe` (migration `20261203042000`) fetches production's
+ * `/version.json` and main's head from GitHub's public API every hour at :47, and
+ * `deploy-health-probe-settle` records the answer as one `deploy_health_probes` row. That
+ * replaces a `workflow_dispatch` which needed an "Actions: write" token in Vault — a token
+ * that never existed, so production was in fact checked only on push.
+ *
+ * There is no idle state here: production is either being compared with main on a clock or
+ * it is not, so a stopped job, a live site that fell behind and an unreadable GitHub answer
+ * are all red. The one exception is a merge that landed minutes ago: `behind` is only a
+ * failure once the commit is old enough that its build should have shipped.
+ */
+
+/** A probe older than this means the hourly job stopped firing or settling. */
+export const PROBE_MAX_AGE_HOURS = 2;
+
+/** A commit this recent may still be building; `behind` is a failure after it. */
+export const BEHIND_GRACE_MINUTES = 45;
+
+const short = (commit) => String(commit ?? "").slice(0, 7) || "(unknown)";
+
+const parse = (value) => {
+  const parsed = Date.parse(String(value ?? ""));
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+const minutesSince = (at, now) =>
+  at === null ? null : Math.max(0, Math.round((now - at) / 60_000));
+
+/**
+ * @param {{
+ *   lastStatus?: string | null,
+ *   lastProbeAt?: string | null,
+ *   lastCheckedAt?: string | null,
+ *   lastDeployedCommit?: string | null,
+ *   lastMainCommit?: string | null,
+ *   lastMainCommittedAt?: string | null,
+ *   lastDetail?: string | null,
+ *   probes24h?: number,
+ *   inSync24h?: number,
+ *   now?: number,
+ *   maxAgeHours?: number,
+ *   behindGraceMinutes?: number,
+ * }} [inputs]
+ * @returns {{ ok: boolean, problems: string[], line: string }}
+ */
+export function evaluateDeployProbeHealth({
+  lastStatus,
+  lastProbeAt,
+  lastCheckedAt,
+  lastDeployedCommit,
+  lastMainCommit,
+  lastMainCommittedAt,
+  lastDetail,
+  probes24h,
+  inSync24h,
+  now = Date.now(),
+  maxAgeHours = PROBE_MAX_AGE_HOURS,
+  behindGraceMinutes = BEHIND_GRACE_MINUTES,
+} = {}) {
+  // An empty view is a failure, not a quiet pass: it means the migration has not been
+  // applied, so nothing is comparing production with main.
+  const fired = parse(lastProbeAt);
+  if (fired === null) {
+    return {
+      ok: false,
+      problems: [
+        "The hourly production probe has never run, so nothing is comparing production with main between pushes.",
+      ],
+      line: "",
+    };
+  }
+
+  const probeAgeHours = (now - fired) / 3_600_000;
+  if (probeAgeHours > maxAgeHours) {
+    return {
+      ok: false,
+      problems: [
+        `The last hourly production probe was ${Math.round(probeAgeHours)} h ago; pg_cron job deploy-health-probe is not running.`,
+      ],
+      line: "",
+    };
+  }
+
+  const checkedAt = parse(lastCheckedAt);
+  if (!lastStatus || checkedAt === null) {
+    return {
+      ok: false,
+      problems: [
+        "The hourly production probe fired but never settled, so production has not been compared with main.",
+      ],
+      line: "",
+    };
+  }
+
+  const checkedMinutes = minutesSince(checkedAt, now);
+  const count = Number(probes24h);
+  const counted = Number.isFinite(count)
+    ? ` (${Number(inSync24h) || 0} of ${count} probes in the last 24 h matched)`
+    : "";
+  const detail = String(lastDetail ?? "").trim();
+  const because = detail ? `: ${detail}` : "";
+
+  switch (lastStatus) {
+    case "in_sync":
+      return {
+        ok: true,
+        problems: [],
+        line: `Production serves ${short(lastDeployedCommit)}, main's head, checked ${checkedMinutes} min ago${counted}.`,
+      };
+
+    case "behind": {
+      // A merge that just landed is still building; the push run covers that window. A
+      // commit older than the grace period should have shipped, so this is the stale case.
+      const committed = parse(lastMainCommittedAt);
+      const behindMinutes = minutesSince(committed, now);
+      const message = `Production serves ${short(lastDeployedCommit)} but main is ${short(lastMainCommit)}`;
+      if (behindMinutes !== null && behindMinutes > behindGraceMinutes) {
+        const age =
+          behindMinutes >= 120 ? `${Math.round(behindMinutes / 60)} h` : `${behindMinutes} min`;
+        return {
+          ok: false,
+          problems: [`${message}, whose merge is ${age} old — the deployment is stale.`],
+          line: "",
+        };
+      }
+      return {
+        ok: true,
+        problems: [],
+        line: `${message}; the merge is recent, so the build is most likely still in flight.`,
+      };
+    }
+
+    case "unreachable":
+      return {
+        ok: false,
+        problems: [
+          `Production did not serve a commit from /version.json${because} — the site is down, the file is missing, or it is serving another build.`,
+        ],
+        line: "",
+      };
+
+    case "unknown":
+      return {
+        ok: false,
+        problems: [
+          `The hourly probe could not read main's head${because}, so it cannot tell whether production is current.`,
+        ],
+        line: "",
+      };
+
+    default:
+      return {
+        ok: false,
+        problems: [
+          `The last hourly production probe settled as ${lastStatus}, which is not a state this check understands.`,
+        ],
+        line: "",
+      };
+  }
+}

@@ -179,6 +179,10 @@ export type Database = {
           main_request_id: number | null
           production_http: number | null
           production_request_id: number | null
+          route_http: number[] | null
+          route_markers: string[] | null
+          route_paths: string[] | null
+          route_request_ids: number[] | null
           settled_at: string | null
           status: string
         }
@@ -193,6 +197,10 @@ export type Database = {
           main_request_id?: number | null
           production_http?: number | null
           production_request_id?: number | null
+          route_http?: number[] | null
+          route_markers?: string[] | null
+          route_paths?: string[] | null
+          route_request_ids?: number[] | null
           settled_at?: string | null
           status: string
         }

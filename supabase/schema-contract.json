@@ -55,7 +55,11 @@
           "nullable": true,
           "default": null
         },
-        "detail": { "type": "text", "nullable": true, "default": null }
+        "detail": { "type": "text", "nullable": true, "default": null },
+        "route_paths": { "type": "ARRAY", "nullable": true, "default": null },
+        "route_markers": { "type": "ARRAY", "nullable": true, "default": null },
+        "route_request_ids": { "type": "ARRAY", "nullable": true, "default": null },
+        "route_http": { "type": "ARRAY", "nullable": true, "default": null }
       },
       "grants": {
         "anon": ["DELETE", "INSERT", "REFERENCES", "SELECT", "TRIGGER", "TRUNCATE", "UPDATE"],
@@ -262,6 +266,7 @@
         "behind",
         "unreachable",
         "delete from net._http_response",
+        "route_markers",
         "interval '30 days'"
       ]
     },
@@ -277,6 +282,7 @@
         "net.http_post",
         "deploy_health_alert_kind",
         "deploy_alert_body",
+        "position('ntfy'",
         "no_channel",
         "net._http_response"
       ]
@@ -292,7 +298,8 @@
         "interval '2 hours'",
         "interval '45 minutes'",
         "settled_at is null",
-        "limit 3"
+        "limit 3",
+        "broken"
       ]
     },
     "public.deploy_alert_body(text,text)": {

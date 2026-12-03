@@ -13,6 +13,10 @@
  * or the late daily run. That needs a URL, not a PAT — and when the URL is missing the
  * probe still records `no_channel`, which this reports instead of passing quietly.
  *
+ * The same probe also fetches two real pages (the home page and the world map) and requires
+ * a 200 whose HTML still carries that page's `<title>` (`20261203090000`), so a commit that
+ * shipped but no longer renders settles `broken` instead of passing as current.
+ *
  * There is no idle state here: production is either being compared with main on a clock or
  * it is not, so a stopped job, a live site that fell behind and an unreadable GitHub answer
  * are all red. The one exception is a merge that landed minutes ago: `behind` is only a
@@ -149,6 +153,11 @@ export function evaluateDeployProbeHealth({
     case "unreachable":
       return fail([
         `Production did not serve a commit from /version.json${because} — the site is down, the file is missing, or it is serving another build.`,
+      ]);
+
+    case "broken":
+      return fail([
+        `A page on production did not render${because} — the commit is current, but its build is broken.`,
       ]);
 
     case "unknown":

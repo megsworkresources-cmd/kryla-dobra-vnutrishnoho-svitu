@@ -14,8 +14,12 @@ export const Route = createFileRoute("/health.json")({
         if (!cached || Date.now() - cached.at > 30_000) {
           cached = { at: Date.now(), report: await healthReport() };
         }
+        // Everything watching this deployment from inside the database dies with it,
+        // so the one answer a monitor outside can read is the status code: an
+        // unreachable database must answer 503 rather than a quiet 200.
+        const status = cached.report.database.reachable ? 200 : 503;
         return new Response(JSON.stringify(cached.report), {
-          status: 200,
+          status,
           headers: {
             "content-type": "application/json; charset=utf-8",
             "cache-control": "no-store",

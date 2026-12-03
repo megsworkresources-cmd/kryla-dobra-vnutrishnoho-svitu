@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as CaregiverRouteRouteImport } from './routes/_caregiver/route'
 import { Route as BedtimeRouteImport } from './routes/bedtime'
 import { Route as CaregiverLoginRouteImport } from './routes/caregiver-login'
+import { Route as ClientErrorsRouteImport } from './routes/client-errors'
 import { Route as CommunityGardenRouteImport } from './routes/community-garden'
 import { Route as CountRouteImport } from './routes/count'
 import { Route as DreamsRouteImport } from './routes/dreams'
@@ -78,6 +79,11 @@ const BedtimeRoute = BedtimeRouteImport.update({
 const CaregiverLoginRoute = CaregiverLoginRouteImport.update({
   id: '/caregiver-login',
   path: '/caregiver-login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClientErrorsRoute = ClientErrorsRouteImport.update({
+  id: '/client-errors',
+  path: '/client-errors',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CommunityGardenRoute = CommunityGardenRouteImport.update({
@@ -321,6 +327,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/bedtime': typeof BedtimeRoute
   '/caregiver-login': typeof CaregiverLoginRoute
+  '/client-errors': typeof ClientErrorsRoute
   '/community-garden': typeof CommunityGardenRoute
   '/count': typeof CountRoute
   '/dreams': typeof DreamsRoute
@@ -373,6 +380,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/bedtime': typeof BedtimeRoute
   '/caregiver-login': typeof CaregiverLoginRoute
+  '/client-errors': typeof ClientErrorsRoute
   '/community-garden': typeof CommunityGardenRoute
   '/count': typeof CountRoute
   '/dreams': typeof DreamsRoute
@@ -427,6 +435,7 @@ export interface FileRoutesById {
   '/_caregiver': typeof CaregiverRouteRouteWithChildren
   '/bedtime': typeof BedtimeRoute
   '/caregiver-login': typeof CaregiverLoginRoute
+  '/client-errors': typeof ClientErrorsRoute
   '/community-garden': typeof CommunityGardenRoute
   '/count': typeof CountRoute
   '/dreams': typeof DreamsRoute
@@ -481,6 +490,7 @@ export interface FileRouteTypes {
     | '/'
     | '/bedtime'
     | '/caregiver-login'
+    | '/client-errors'
     | '/community-garden'
     | '/count'
     | '/dreams'
@@ -533,6 +543,7 @@ export interface FileRouteTypes {
     | '/'
     | '/bedtime'
     | '/caregiver-login'
+    | '/client-errors'
     | '/community-garden'
     | '/count'
     | '/dreams'
@@ -586,6 +597,7 @@ export interface FileRouteTypes {
     | '/_caregiver'
     | '/bedtime'
     | '/caregiver-login'
+    | '/client-errors'
     | '/community-garden'
     | '/count'
     | '/dreams'
@@ -640,6 +652,7 @@ export interface RootRouteChildren {
   CaregiverRouteRoute: typeof CaregiverRouteRouteWithChildren
   BedtimeRoute: typeof BedtimeRoute
   CaregiverLoginRoute: typeof CaregiverLoginRoute
+  ClientErrorsRoute: typeof ClientErrorsRoute
   CommunityGardenRoute: typeof CommunityGardenRoute
   CountRoute: typeof CountRoute
   DreamsRoute: typeof DreamsRoute
@@ -715,6 +728,13 @@ declare module '@tanstack/react-router' {
       path: '/caregiver-login'
       fullPath: '/caregiver-login'
       preLoaderRoute: typeof CaregiverLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/client-errors': {
+      id: '/client-errors'
+      path: '/client-errors'
+      fullPath: '/client-errors'
+      preLoaderRoute: typeof ClientErrorsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/community-garden': {
@@ -1068,6 +1088,7 @@ const rootRouteChildren: RootRouteChildren = {
   CaregiverRouteRoute: CaregiverRouteRouteWithChildren,
   BedtimeRoute: BedtimeRoute,
   CaregiverLoginRoute: CaregiverLoginRoute,
+  ClientErrorsRoute: ClientErrorsRoute,
   CommunityGardenRoute: CommunityGardenRoute,
   CountRoute: CountRoute,
   DreamsRoute: DreamsRoute,

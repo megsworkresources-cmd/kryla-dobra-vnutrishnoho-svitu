@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BEHIND_GRACE_MINUTES,
-  PROBE_MAX_AGE_HOURS,
+  PROBE_MAX_AGE_MINUTES,
   evaluateDeployProbeHealth,
 } from "../../scripts/deploy-health-probe-core.mjs";
 
@@ -77,7 +77,7 @@ describe("hourly production probe health", () => {
   it("reports a stopped probe and the missing alert channel together", () => {
     const verdict = evaluateDeployProbeHealth({
       ...inSync,
-      lastProbeAt: minutesAgo((PROBE_MAX_AGE_HOURS + 1) * 60),
+      lastProbeAt: minutesAgo(PROBE_MAX_AGE_MINUTES + 15),
       alertChannel: false,
     });
 
@@ -89,7 +89,7 @@ describe("hourly production probe health", () => {
   it("fails when the pg_cron job stopped firing", () => {
     const verdict = evaluateDeployProbeHealth({
       ...inSync,
-      lastProbeAt: minutesAgo((PROBE_MAX_AGE_HOURS + 1) * 60),
+      lastProbeAt: minutesAgo(PROBE_MAX_AGE_MINUTES + 15),
     });
     expect(verdict.ok).toBe(false);
     expect(verdict.problems.join(" ")).toContain("deploy-health-probe is not running");

@@ -3,14 +3,12 @@
 const PREVIEW_LABEL = /^(?:id-preview|preview)(?:-[a-z0-9]+)?--.+$/;
 const LOVABLE_HOSTS = [".lovable.app", ".gpt-eng.com", ".gptengineer.run"];
 
-function refused(): boolean {
-  if (!import.meta.env.PROD) return true;
-  try {
-    if (window.self !== window.top) return true;
-  } catch {
-    return true;
-  }
-  const host = window.location.hostname.toLowerCase();
+/**
+ * Hosts where a built-looking document is really an editor preview, so app features that
+ * belong to a real deployment (the offline worker, the error beacon) must stay quiet.
+ */
+export function isPreviewDeployment(hostname: string): boolean {
+  const host = hostname.toLowerCase();
   const label = host.split(".")[0] ?? "";
   if (LOVABLE_HOSTS.some((d) => host.endsWith(d))) {
     if (PREVIEW_LABEL.test(label)) return true;
@@ -19,6 +17,17 @@ function refused(): boolean {
   for (const d of ["lovableproject.com", "lovableproject-dev.com", "beta.lovable.dev"]) {
     if (host === d || host.endsWith(`.${d}`)) return true;
   }
+  return false;
+}
+
+function refused(): boolean {
+  if (!import.meta.env.PROD) return true;
+  try {
+    if (window.self !== window.top) return true;
+  } catch {
+    return true;
+  }
+  if (isPreviewDeployment(window.location.hostname)) return true;
   if (new URLSearchParams(window.location.search).get("sw") === "off") return true;
   return false;
 }

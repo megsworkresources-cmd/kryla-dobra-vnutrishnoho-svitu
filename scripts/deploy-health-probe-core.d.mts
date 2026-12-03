@@ -1,7 +1,7 @@
 /** Types for scripts/deploy-health-probe-core.mjs, so tests can import the evaluator. */
 
-/** A probe older than this means the hourly job stopped firing or settling. */
-export declare const PROBE_MAX_AGE_HOURS: number;
+/** A probe older than this means the quarter-hourly job stopped firing. */
+export declare const PROBE_MAX_AGE_MINUTES: number;
 
 /** A commit this recent may still be building; `behind` is a failure after it. */
 export declare const BEHIND_GRACE_MINUTES: number;

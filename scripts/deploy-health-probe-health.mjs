@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
- * Notices an hourly production probe that stopped, or a live site that fell behind main,
- * without a password.
+ * Notices a production probe that stopped, or a live site that fell behind main, without a
+ * password.
  *
- * `deploy-health-probe` is a pg_cron job (migration `20261203042000`) that fetches
- * production's `/version.json` and main's head from GitHub's public API every hour at :47,
+ * `deploy-health-probe` is a pg_cron job (migrations `20261203042000` and
+ * `20261203220000`) that fetches production's `/version.json` and main's head from GitHub's
+ * public API every 15 minutes at :02, :17, :32 and :47,
  * then compares them — no GitHub token and no workflow dispatch, so nothing can be blocked
  * by a missing Vault secret. `deploy-health-alert` (`20261203070000`) posts a bad verdict to
  * the Vault webhook `deploy_alert_webhook_url` within minutes, so it does not wait for the
@@ -54,7 +55,7 @@ if (verdict.ok) {
 
 for (const problem of verdict.problems) console.error(`✗ ${problem}`);
 console.error(
-  "The hourly probe is pg_cron job deploy-health-probe; check it with: select jobname, schedule, active from cron.job where jobname like 'deploy-health-probe%';",
+  "The probe is pg_cron job deploy-health-probe; check it with: select jobname, schedule, active from cron.job where jobname like 'deploy-health-probe%';",
 );
 console.error(
   "And its answers with: select fired_at, settled_at, status, deployed_commit, main_commit, route_http, detail from public.deploy_health_probes order by fired_at desc limit 10;",

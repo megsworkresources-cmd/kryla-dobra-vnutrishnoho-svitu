@@ -61,8 +61,8 @@ jobs:
         # The build writes the commit it came from to /version.json, so this confirms the
         # live site is running the same commit this run checked out.
         run: node scripts/verify-deploy.mjs --expect "${{ github.sha }}"
-      - name: Check the hourly production probe
-        # pg_cron job `deploy-health-probe` does the hourly check itself: it fetches
+      - name: Check the production probe
+        # pg_cron job `deploy-health-probe` does the check itself every 15 minutes: it fetches
         # /version.json and main's head from GitHub's public API and records whether they
         # match, so no Vault token is involved. A stopped job, a stale deployment, a site
         # that stopped naming its commit, or an unreadable GitHub answer is red here

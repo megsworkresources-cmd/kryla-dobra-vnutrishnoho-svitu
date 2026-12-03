@@ -5,7 +5,11 @@
       "rls": true,
       "columns": {
         "id": { "type": "bigint", "nullable": false, "default": null },
-        "dispatched_at": { "type": "timestamp with time zone", "nullable": false, "default": "now()" },
+        "dispatched_at": {
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
         "waiting": { "type": "integer", "nullable": false, "default": null },
         "status": { "type": "text", "nullable": false, "default": null },
         "detail": { "type": "text", "nullable": true, "default": null },
@@ -13,7 +17,15 @@
       },
       "grants": {
         "anon": ["DELETE", "INSERT", "REFERENCES", "SELECT", "TRIGGER", "TRUNCATE", "UPDATE"],
-        "authenticated": ["DELETE", "INSERT", "REFERENCES", "SELECT", "TRIGGER", "TRUNCATE", "UPDATE"]
+        "authenticated": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ]
       },
       "policies": {}
     },
@@ -32,7 +44,15 @@
       },
       "grants": {
         "anon": ["DELETE", "INSERT", "REFERENCES", "SELECT", "TRIGGER", "TRUNCATE", "UPDATE"],
-        "authenticated": ["DELETE", "INSERT", "REFERENCES", "SELECT", "TRIGGER", "TRUNCATE", "UPDATE"]
+        "authenticated": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ]
       },
       "policies": {}
     },

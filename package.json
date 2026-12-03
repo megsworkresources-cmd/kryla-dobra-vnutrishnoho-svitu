@@ -25,7 +25,7 @@
     "check:retention": "node scripts/retention-health.mjs",
     "check:reports": "node scripts/report-watch.mjs",
     "check:report-dispatch": "node scripts/report-watch-dispatch-health.mjs",
-    "check:deploy-dispatch": "node scripts/deploy-health-dispatch-health.mjs",
+    "check:deploy-probe": "node scripts/deploy-health-probe-health.mjs",
     "check:preview": "node scripts/check-preview.mjs"
   },
   "overrides": {

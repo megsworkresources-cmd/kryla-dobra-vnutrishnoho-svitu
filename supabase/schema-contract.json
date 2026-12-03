@@ -29,18 +29,33 @@
       },
       "policies": {}
     },
-    "public.deploy_health_dispatches": {
+    "public.deploy_health_probes": {
       "rls": true,
       "columns": {
         "id": { "type": "bigint", "nullable": false, "default": null },
-        "dispatched_at": {
+        "fired_at": {
           "type": "timestamp with time zone",
           "nullable": false,
           "default": "now()"
         },
+        "production_request_id": { "type": "bigint", "nullable": true, "default": null },
+        "main_request_id": { "type": "bigint", "nullable": true, "default": null },
+        "settled_at": {
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "default": null
+        },
         "status": { "type": "text", "nullable": false, "default": null },
-        "detail": { "type": "text", "nullable": true, "default": null },
-        "request_id": { "type": "bigint", "nullable": true, "default": null }
+        "production_http": { "type": "integer", "nullable": true, "default": null },
+        "github_http": { "type": "integer", "nullable": true, "default": null },
+        "deployed_commit": { "type": "text", "nullable": true, "default": null },
+        "main_commit": { "type": "text", "nullable": true, "default": null },
+        "main_committed_at": {
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "default": null
+        },
+        "detail": { "type": "text", "nullable": true, "default": null }
       },
       "grants": {
         "anon": ["DELETE", "INSERT", "REFERENCES", "SELECT", "TRIGGER", "TRUNCATE", "UPDATE"],
@@ -191,18 +206,34 @@
         "status = 'no_token'"
       ]
     },
-    "public.dispatch_deploy_health()": {
-      "returns": "text",
+    "public.fire_deploy_health_probe()": {
+      "returns": "bigint",
       "security": "DEFINER",
       "volatility": "VOLATILE",
-      "config": ["search_path=public, net, vault"],
+      "config": ["search_path=public, net"],
       "grants": { "anon": [], "authenticated": [] },
       "bodyMustInclude": [
-        "vault.decrypted_secrets",
-        "net.http_post",
-        "github_deploy_health_token",
-        "interval '45 minutes'",
-        "status = 'no_token'"
+        "net.http_get",
+        "version.json",
+        "api.github.com",
+        "commits/main",
+        "insert into public.deploy_health_probes"
+      ]
+    },
+    "public.settle_deploy_health_probes()": {
+      "returns": "integer",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "config": ["search_path=public, net"],
+      "grants": { "anon": [], "authenticated": [] },
+      "bodyMustInclude": [
+        "net._http_response",
+        "status_code",
+        "in_sync",
+        "behind",
+        "unreachable",
+        "delete from net._http_response",
+        "interval '30 days'"
       ]
     },
     "public.reserve_ai_credit(text,numeric,numeric,numeric,numeric)": {

@@ -167,26 +167,47 @@ export type Database = {
         }
         Relationships: []
       }
-      deploy_health_dispatches: {
+      deploy_health_probes: {
         Row: {
+          deployed_commit: string | null
           detail: string | null
-          dispatched_at: string
+          fired_at: string
+          github_http: number | null
           id: number
-          request_id: number | null
+          main_commit: string | null
+          main_committed_at: string | null
+          main_request_id: number | null
+          production_http: number | null
+          production_request_id: number | null
+          settled_at: string | null
           status: string
         }
         Insert: {
+          deployed_commit?: string | null
           detail?: string | null
-          dispatched_at?: string
+          fired_at?: string
+          github_http?: number | null
           id?: number
-          request_id?: number | null
+          main_commit?: string | null
+          main_committed_at?: string | null
+          main_request_id?: number | null
+          production_http?: number | null
+          production_request_id?: number | null
+          settled_at?: string | null
           status: string
         }
         Update: {
+          deployed_commit?: string | null
           detail?: string | null
-          dispatched_at?: string
+          fired_at?: string
+          github_http?: number | null
           id?: number
-          request_id?: number | null
+          main_commit?: string | null
+          main_committed_at?: string | null
+          main_request_id?: number | null
+          production_http?: number | null
+          production_request_id?: number | null
+          settled_at?: string | null
           status?: string
         }
         Relationships: []
@@ -196,8 +217,9 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      dispatch_deploy_health: { Args: never; Returns: string }
       dispatch_report_watch: { Args: never; Returns: string }
+      fire_deploy_health_probe: { Args: never; Returns: number }
+      settle_deploy_health_probes: { Args: never; Returns: number }
       reserve_ai_credit: {
         Args: {
           p_burst_limit: number

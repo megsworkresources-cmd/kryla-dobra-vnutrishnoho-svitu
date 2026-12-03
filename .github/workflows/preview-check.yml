@@ -15,26 +15,41 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
+  # Recovery path for a dropped pull_request event. GitHub dispatches a workflow only
+  # against a branch or tag (never a raw SHA) and takes the workflow file from that ref,
+  # so dispatch this from `main` and name the pull request's head commit. Vercel records
+  # its preview deployment on that head commit, so one SHA is all the check needs.
+  workflow_dispatch:
+    inputs:
+      head-sha:
+        description: "The pull request's head commit, full 40-character SHA, whose Vercel preview to check."
+        required: true
 
 permissions:
   contents: read
   deployments: read
 
 concurrency:
-  group: preview-check-${{ github.event.pull_request.number }}
+  # One run per pull request, and on a manual dispatch (which has no pull request number)
+  # one run per head commit, so two people recovering the same commit cancel each other
+  # rather than racing on the same deployment.
+  group: preview-check-${{ github.event.pull_request.number || inputs['head-sha'] }}
   cancel-in-progress: true
 
 jobs:
   preview:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    if: github.event.pull_request.draft == false
+    # A dispatched run has no pull_request payload, so its draft check would be null and
+    # the job would be skipped: the recovery path would do nothing at all.
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
     env:
       GH_TOKEN: ${{ github.token }}
       VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
       # Vercel deploys the pull request head. github.sha is GitHub's synthetic merge
-      # commit for pull_request events, and Vercel never records a deployment on it.
-      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      # commit for pull_request events, and Vercel never records a deployment on it; a
+      # manual dispatch names that head commit in its input instead.
+      HEAD_SHA: ${{ inputs['head-sha'] || github.event.pull_request.head.sha }}
 
     steps:
       - name: Checkout
@@ -45,6 +60,15 @@ jobs:
           node-version: 22.x
           # The check installs no packages; skip npm cache autodetection.
           package-manager-cache: false
+      - name: Require the head commit for a manual run
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          # An empty or abbreviated SHA would make the deployment lookup below match the
+          # wrong build (or the newest one), so refuse it instead of checking that.
+          if ! printf '%s' "$HEAD_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::head-sha must be the pull request's full 40-character head commit; got '$HEAD_SHA'."
+            exit 1
+          fi
       - name: Note a missing bypass secret
         if: env.VERCEL_AUTOMATION_BYPASS_SECRET == ''
         run: |

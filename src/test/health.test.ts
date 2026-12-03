@@ -63,6 +63,15 @@ describe("readiness report", () => {
     expect(Object.values(report.database.functions)).toEqual([false, false]);
   });
 
+  it("counts a database that answers 5xx as unreachable, not as deployed", async () => {
+    // A paused project answers 5xx. Reading only "not 404" would call that a
+    // deployed function, and a monitor outside the database only sees the status.
+    const report = await healthReport(env, answer(503));
+    expect(report.database.reachable).toBe(false);
+    expect(Object.values(report.database.functions)).toEqual([false, false]);
+    expect(report.ok).toBe(false);
+  });
+
   it("is not ready without Supabase configuration", async () => {
     const report = await healthReport(
       { supabaseUrl: undefined, supabaseKey: undefined, providerKey: "provider-key" },

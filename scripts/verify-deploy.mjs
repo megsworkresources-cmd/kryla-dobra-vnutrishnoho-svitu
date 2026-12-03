@@ -402,7 +402,9 @@ if (values["skip-health"]) {
       headers: { "cache-control": "no-cache" },
       redirect: "follow",
     });
-    if (!response.ok) {
+    // A 503 is the readiness answer, not an unreadable one: read its body so the
+    // reason below names the database instead of only the status code.
+    if (!response.ok && response.status !== 503) {
       fail(`health endpoint: expected 200, got ${response.status}`);
     } else {
       const report = await response.json();

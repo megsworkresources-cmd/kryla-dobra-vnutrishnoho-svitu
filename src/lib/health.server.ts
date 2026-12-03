@@ -88,7 +88,9 @@ function readEnv(): HealthEnv {
 /**
  * True when the named RPC exists in the exposed schema. PostgREST only answers
  * 404 when it cannot resolve the function at all; a permission refusal or an
- * argument rejection still proves the function is deployed.
+ * argument rejection still proves the function is deployed. A 5xx is neither:
+ * it means the database is not serving at all (paused, restarting, overloaded),
+ * so it throws and counts as unreachable.
  */
 export async function functionExists(
   env: Pick<HealthEnv, "supabaseUrl" | "supabaseKey">,
@@ -111,6 +113,9 @@ export async function functionExists(
     redirect: "follow",
   });
   await response.body?.cancel().catch(() => {});
+  // A paused project answers 5xx, and 404 would otherwise make that look like
+  // "function missing but reachable"; the endpoint's status code has to say down.
+  if (response.status >= 500) throw new Error(`PostgREST answered ${response.status}`);
   return response.status !== 404;
 }
 

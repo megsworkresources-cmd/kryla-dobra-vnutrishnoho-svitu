@@ -151,6 +151,17 @@ describe("hourly production probe health", () => {
     expect(verdict.problems.join(" ")).toContain("403");
   });
 
+  it("fails a current commit whose page no longer renders", () => {
+    const verdict = evaluateDeployProbeHealth({
+      ...inSync,
+      lastStatus: "broken",
+      lastDetail: "production /world answered 500",
+    });
+    expect(verdict.ok).toBe(false);
+    expect(verdict.problems.join(" ")).toContain("500");
+    expect(verdict.problems.join(" ")).toContain("build is broken");
+  });
+
   it("fails a verdict it does not recognise", () => {
     const verdict = evaluateDeployProbeHealth({ ...inSync, lastStatus: "pending" });
     expect(verdict.ok).toBe(false);

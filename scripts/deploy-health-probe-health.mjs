@@ -57,7 +57,7 @@ console.error(
   "The hourly probe is pg_cron job deploy-health-probe; check it with: select jobname, schedule, active from cron.job where jobname like 'deploy-health-probe%';",
 );
 console.error(
-  "And its answers with: select fired_at, settled_at, status, deployed_commit, main_commit, detail from public.deploy_health_probes order by fired_at desc limit 10;",
+  "And its answers with: select fired_at, settled_at, status, deployed_commit, main_commit, route_http, detail from public.deploy_health_probes order by fired_at desc limit 10;",
 );
 console.error(
   "To hear about a bad verdict within minutes, store a webhook in Vault: select vault.create_secret('<webhook-url>', 'deploy_alert_webhook_url', 'Deploy health alerts');",

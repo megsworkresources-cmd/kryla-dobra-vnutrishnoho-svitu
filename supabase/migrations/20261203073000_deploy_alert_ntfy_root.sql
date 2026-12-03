@@ -3,35 +3,14 @@
 -- `20261203070000` posted the JSON body `deploy_alert_body` builds to whatever URL the
 -- owner stored. ntfy parses a JSON publish only at its **root** URL
 -- (https://docs.ntfy.sh/publish: "To publish as JSON, you must PUT/POST to the ntfy root
--- URL, not to the topic URL"): a JSON body posted to `https://ntfy.sh/<topic>` is stored
--- verbatim as the message text, so the notification read
+-- URL, not to the topic URL"), so a JSON body posted to `https://ntfy.sh/<topic>` was
+-- stored verbatim as the message text and the notification read
 --
 --   {"tags": ["rotating_light"], "title": "Deploy health", "topic": "…", …}
 --
--- instead of one line. The body itself was right — the URL it went to was not. `deploy_alert_url`
--- moves an ntfy webhook to its root; every other endpoint is posted to unchanged.
---
--- The notification itself carried no secret either way: the body is a short line with
--- a commit sha and the site URL.
-
-/**
- * Where the alert is actually POSTed: the bare ntfy host, so ntfy reads the JSON body as
- * a publish; anything else exactly as the owner stored it.
- */
-create or replace function public.deploy_alert_url(p_url text)
-returns text
-language sql
-immutable
-as $$
-  select case
-    when position('ntfy' in p_url) > 0
-      then regexp_replace(p_url, '^(https?://[^/]+).*$', '\1')
-    else p_url
-  end;
-$$;
-
-comment on function public.deploy_alert_url(text) is
-  'The URL a deploy-health alert is posted to: the bare ntfy host for the JSON publish ntfy only parses there, otherwise the stored webhook URL. Pure: no I/O, no token.';
+-- instead of one line. The body was right; the address it went to was not. The topic
+-- still comes from the stored URL — `deploy_alert_body` reads it — so only the host is
+-- used for the POST, and every other endpoint is posted to exactly as stored.
 
 /**
  * Turn the latest probe verdict into a message someone actually receives.
@@ -140,7 +119,14 @@ begin
   end if;
 
   webhook := trim(webhook);
-  target := public.deploy_alert_url(webhook);
+
+  -- A JSON publish is parsed only at ntfy's root URL; the topic stays in the stored URL
+  -- for deploy_alert_body to read. Slack, Discord and Google Chat use the URL as stored.
+  target := case
+    when position('ntfy' in webhook) > 0
+      then regexp_replace(webhook, '^(https?://[^/]+).*$', '\1')
+    else webhook
+  end;
 
   req := net.http_post(
     url := target,
@@ -165,12 +151,9 @@ $$;
 comment on function public.alert_deploy_health() is
   'Posts the latest probe verdict to the Vault webhook deploy_alert_webhook_url (alert, reminder, or recovery), and settles the previous delivery. Returns quiet, pending, recent, no_channel, or the alert kind. No token, no page content.';
 
-revoke all on function public.deploy_alert_url(text) from public;
-revoke all on function public.deploy_alert_url(text) from anon;
-revoke all on function public.deploy_alert_url(text) from authenticated;
-revoke all on function public.alert_deploy_health() from public;
-revoke all on function public.alert_deploy_health() from anon;
-revoke all on function public.alert_deploy_health() from authenticated;
+-- Closed by default, as in `20261203070000`; `create or replace` keeps the privileges,
+-- and this line keeps them visible next to the definition that depends on them.
+revoke all on function public.alert_deploy_health() from public, anon, authenticated;
 
 comment on function public.deploy_alert_body(text,text) is
-  'Formats one deploy-health message for the webhook URL family it is sent to (Discord, ntfy, or a Slack-style JSON body). ntfy reads a JSON body only at its root URL, which deploy_alert_url supplies. Pure: no I/O, no token.';
+  'Formats one deploy-health message for the webhook URL family it is sent to (Discord, ntfy, or a Slack-style JSON body). ntfy reads a JSON body only at its root URL, which alert_deploy_health supplies. Pure: no I/O, no token.';

@@ -6,7 +6,10 @@
  * path answers 302 to vercel.com/sso-api until a Protection Bypass for Automation
  * secret is sent. With VERCEL_AUTOMATION_BYPASS_SECRET set, this prints the status
  * and content type of the routes an installed app depends on, and fails unless
- * /version.json names the commit that was meant to deploy.
+ * /version.json names the commit that was meant to deploy. A 503 from /health.json is
+ * this deployment saying its shared database is unreachable: that is still the route
+ * answering, so it passes with the reason on the line instead of reading as a broken
+ * preview. Any other unexpected status is a failure.
  *
  *   bun run check:preview <host>
  *   bun run check:preview <host> --expect <sha>
@@ -24,8 +27,9 @@ for (const file of [".env.local", ".env"]) {
   }
 }
 
+/** `statuses` lists the answers that still prove the route served; the default is 200. */
 const ROUTES = [
-  { path: "/health.json", type: /json/ },
+  { path: "/health.json", type: /json/, statuses: [200, 503] },
   { path: "/", type: /text\/html/ },
   { path: "/sw.js", type: /javascript/ },
 ];
@@ -120,11 +124,23 @@ for (const route of ROUTES) {
     const response = await request(route.path);
     const type = contentType(response);
     const hint = protectionHint(response);
-    const ok = response.status === 200 && route.type.test(type);
+    // A 503 only counts when the body names the database as unreachable: that is the
+    // readiness answer this deployment gives, not an unexplained failure of the route.
+    let note = "";
+    let databaseDown = false;
+    if (response.status === 503) {
+      const report = await response.json().catch(() => null);
+      databaseDown = report?.database?.reachable === false;
+      note = databaseDown
+        ? "  (reports its database unreachable, which is this route's own answer)"
+        : "  (503 without naming an unreachable database)";
+    }
+    const expected = (route.statuses ?? [200]).includes(response.status);
+    const ok = expected && (response.status !== 503 || databaseDown) && route.type.test(type);
     if (ok) {
-      pass(`${route.path}  ${response.status}  ${type}`);
+      pass(`${route.path}  ${response.status}  ${type}${note}`);
     } else {
-      fail(`${route.path}  ${response.status}  ${type}${hint}`);
+      fail(`${route.path}  ${response.status}  ${type}${note}${hint}`);
     }
     await response.body?.cancel().catch(() => {});
   } catch (error) {

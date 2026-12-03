@@ -27,10 +27,63 @@ describe("hourly production probe health", () => {
     expect(verdict.line).toContain("24 of 24 probes");
   });
 
+  it("stays green without an alert webhook while production is current", () => {
+    const verdict = evaluateDeployProbeHealth({ ...inSync, alertChannel: false });
+    expect(verdict.ok).toBe(true);
+  });
+
+  it("says a stale deployment cannot be delivered when no webhook is configured", () => {
+    const verdict = evaluateDeployProbeHealth({
+      ...inSync,
+      lastStatus: "behind",
+      lastMainCommittedAt: minutesAgo(180),
+      alertChannel: false,
+    });
+
+    expect(verdict.ok).toBe(false);
+    expect(verdict.problems.join(" ")).toContain("deploy_alert_webhook_url");
+  });
+
+  it("says the webhook rejected its last message", () => {
+    const verdict = evaluateDeployProbeHealth({
+      ...inSync,
+      lastStatus: "unreachable",
+      alertChannel: true,
+      lastAlertStatus: "failed",
+    });
+
+    expect(verdict.ok).toBe(false);
+    expect(verdict.problems.join(" ")).toContain("rejected its last message");
+  });
+
+  it("does not complain about delivery when the webhook is set and accepted", () => {
+    const verdict = evaluateDeployProbeHealth({
+      ...inSync,
+      lastStatus: "unreachable",
+      alertChannel: true,
+      lastAlertStatus: "sent",
+    });
+
+    expect(verdict.ok).toBe(false);
+    expect(verdict.problems.join(" ")).not.toContain("deploy_alert_webhook_url");
+  });
+
   it("fails when the probe has never run", () => {
     const verdict = evaluateDeployProbeHealth({ lastProbeAt: null, now });
     expect(verdict.ok).toBe(false);
     expect(verdict.problems.join(" ")).toContain("never run");
+  });
+
+  it("reports a stopped probe and the missing alert channel together", () => {
+    const verdict = evaluateDeployProbeHealth({
+      ...inSync,
+      lastProbeAt: minutesAgo((PROBE_MAX_AGE_HOURS + 1) * 60),
+      alertChannel: false,
+    });
+
+    expect(verdict.ok).toBe(false);
+    expect(verdict.problems.join(" ")).toContain("deploy-health-probe");
+    expect(verdict.problems.join(" ")).toContain("deploy_alert_webhook_url");
   });
 
   it("fails when the pg_cron job stopped firing", () => {

@@ -66,7 +66,9 @@ jobs:
         # /version.json and main's head from GitHub's public API and records whether they
         # match, so no Vault token is involved. A stopped job, a stale deployment, a site
         # that stopped naming its commit, or an unreadable GitHub answer is red here
-        # instead of being a row nobody looks at.
+        # instead of being a row nobody looks at. pg_cron job `deploy-health-alert` also
+        # posts a bad verdict to the webhook in Vault `deploy_alert_webhook_url` within
+        # minutes; this step says so when that webhook is missing or was rejected.
         run: node scripts/deploy-health-probe-health.mjs
       - name: Check the hourly report dispatch
         # The safety watch no longer relies on GitHub's scheduler: pg_cron job

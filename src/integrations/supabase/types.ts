@@ -212,11 +212,47 @@ export type Database = {
         }
         Relationships: []
       }
+      deploy_health_alerts: {
+        Row: {
+          attempted_at: string
+          detail: string | null
+          http_status: number | null
+          id: number
+          kind: string
+          request_id: number | null
+          status: string
+        }
+        Insert: {
+          attempted_at?: string
+          detail?: string | null
+          http_status?: number | null
+          id?: number
+          kind: string
+          request_id?: number | null
+          status: string
+        }
+        Update: {
+          attempted_at?: string
+          detail?: string | null
+          http_status?: number | null
+          id?: number
+          kind?: string
+          request_id?: number | null
+          status?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      alert_deploy_health: { Args: never; Returns: string }
+      deploy_alert_body: {
+        Args: { p_message: string; p_url: string }
+        Returns: Json
+      }
+      deploy_health_alert_kind: { Args: never; Returns: string[] }
       dispatch_report_watch: { Args: never; Returns: string }
       fire_deploy_health_probe: { Args: never; Returns: number }
       settle_deploy_health_probes: { Args: never; Returns: number }

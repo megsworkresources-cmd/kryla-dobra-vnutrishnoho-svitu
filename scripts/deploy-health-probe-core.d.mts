@@ -1,15 +1,12 @@
 /** Types for scripts/deploy-health-probe-core.mjs, so tests can import the evaluator. */
 
-export const PROBE_MAX_AGE_HOURS: number;
-export const BEHIND_GRACE_MINUTES: number;
+/** A probe older than this means the hourly job stopped firing or settling. */
+export declare const PROBE_MAX_AGE_HOURS: number;
 
-export interface DeployProbeHealth {
-  ok: boolean;
-  problems: string[];
-  line: string;
-}
+/** A commit this recent may still be building; `behind` is a failure after it. */
+export declare const BEHIND_GRACE_MINUTES: number;
 
-export function evaluateDeployProbeHealth(inputs?: {
+export declare function evaluateDeployProbeHealth(inputs?: {
   lastStatus?: string | null;
   lastProbeAt?: string | null;
   lastCheckedAt?: string | null;
@@ -19,7 +16,9 @@ export function evaluateDeployProbeHealth(inputs?: {
   lastDetail?: string | null;
   probes24h?: number;
   inSync24h?: number;
+  alertChannel?: boolean | null;
+  lastAlertStatus?: string | null;
   now?: number;
   maxAgeHours?: number;
   behindGraceMinutes?: number;
-}): DeployProbeHealth;
+}): { ok: boolean; problems: string[]; line: string };

@@ -71,6 +71,35 @@
       },
       "policies": {}
     },
+    "public.deploy_health_alerts": {
+      "rls": true,
+      "columns": {
+        "id": { "type": "bigint", "nullable": false, "default": null },
+        "attempted_at": {
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        "kind": { "type": "text", "nullable": false, "default": null },
+        "status": { "type": "text", "nullable": false, "default": null },
+        "detail": { "type": "text", "nullable": true, "default": null },
+        "request_id": { "type": "bigint", "nullable": true, "default": null },
+        "http_status": { "type": "integer", "nullable": true, "default": null }
+      },
+      "grants": {
+        "anon": ["DELETE", "INSERT", "REFERENCES", "SELECT", "TRIGGER", "TRUNCATE", "UPDATE"],
+        "authenticated": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ]
+      },
+      "policies": {}
+    },
     "public.ai_usage_burst": {
       "rls": true,
       "columns": {
@@ -235,6 +264,44 @@
         "delete from net._http_response",
         "interval '30 days'"
       ]
+    },
+    "public.alert_deploy_health()": {
+      "returns": "text",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "config": ["search_path=public, net, vault"],
+      "grants": { "anon": [], "authenticated": [] },
+      "bodyMustInclude": [
+        "vault.decrypted_secrets",
+        "deploy_alert_webhook_url",
+        "net.http_post",
+        "deploy_health_alert_kind",
+        "deploy_alert_body",
+        "no_channel",
+        "net._http_response"
+      ]
+    },
+    "public.deploy_health_alert_kind()": {
+      "returns": "text[]",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "config": ["search_path=public"],
+      "grants": { "anon": [], "authenticated": [] },
+      "bodyMustInclude": [
+        "stale_probe",
+        "interval '2 hours'",
+        "interval '45 minutes'",
+        "settled_at is null",
+        "limit 3"
+      ]
+    },
+    "public.deploy_alert_body(text,text)": {
+      "returns": "jsonb",
+      "security": "INVOKER",
+      "volatility": "IMMUTABLE",
+      "config": [],
+      "grants": { "anon": [], "authenticated": [] },
+      "bodyMustInclude": ["discord.com/api/webhooks", "ntfy", "jsonb_build_object"]
     },
     "public.reserve_ai_credit(text,numeric,numeric,numeric,numeric)": {
       "returns": "TABLE(allowed boolean, reason text, user_used numeric, global_used numeric)",

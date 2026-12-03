@@ -1,9 +1,10 @@
 /**
- * Whether the hourly production probe is doing its job, kept free of I/O so the decision
- * can be tested without a database.
+ * Whether the production probe is doing its job, kept free of I/O so the decision can be
+ * tested without a database.
  *
  * pg_cron job `deploy-health-probe` (migration `20261203042000`) fetches production's
- * `/version.json` and main's head from GitHub's public API every hour at :47, and
+ * `/version.json` and main's head from GitHub's public API every 15 minutes at :02, :17,
+ * :32 and :47 (`20261203220000`), and
  * `deploy-health-probe-settle` records the answer as one `deploy_health_probes` row. That
  * replaces a `workflow_dispatch` which needed an "Actions: write" token in Vault — a token
  * that never existed, so production was in fact checked only on push.
@@ -23,7 +24,7 @@
  * failure once the commit is old enough that its build should have shipped.
  */
 
-/** A probe older than this means the hourly job stopped firing or settling. */
+/** A probe older than this means the quarter-hourly job stopped firing or settling. */
 export const PROBE_MAX_AGE_HOURS = 2;
 
 /** A commit this recent may still be building; `behind` is a failure after it. */
@@ -98,21 +99,21 @@ export function evaluateDeployProbeHealth({
   const fired = parse(lastProbeAt);
   if (fired === null) {
     return fail([
-      "The hourly production probe has never run, so nothing is comparing production with main between pushes.",
+      "The production probe has never run, so nothing is comparing production with main between pushes.",
     ]);
   }
 
   const probeAgeHours = (now - fired) / 3_600_000;
   if (probeAgeHours > maxAgeHours) {
     return fail([
-      `The last hourly production probe was ${Math.round(probeAgeHours)} h ago; pg_cron job deploy-health-probe is not running.`,
+      `The last production probe was ${Math.round(probeAgeHours)} h ago; pg_cron job deploy-health-probe is not running.`,
     ]);
   }
 
   const checkedAt = parse(lastCheckedAt);
   if (!lastStatus || checkedAt === null) {
     return fail([
-      "The hourly production probe fired but never settled, so production has not been compared with main.",
+      "The production probe fired but never settled, so production has not been compared with main.",
     ]);
   }
 
@@ -162,12 +163,12 @@ export function evaluateDeployProbeHealth({
 
     case "unknown":
       return fail([
-        `The hourly probe could not read main's head${because}, so it cannot tell whether production is current.`,
+        `The production probe could not read main's head${because}, so it cannot tell whether production is current.`,
       ]);
 
     default:
       return fail([
-        `The last hourly production probe settled as ${lastStatus}, which is not a state this check understands.`,
+        `The last production probe settled as ${lastStatus}, which is not a state this check understands.`,
       ]);
   }
 }

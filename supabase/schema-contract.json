@@ -17,6 +17,25 @@
       },
       "policies": {}
     },
+    "public.deploy_health_dispatches": {
+      "rls": true,
+      "columns": {
+        "id": { "type": "bigint", "nullable": false, "default": null },
+        "dispatched_at": {
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        "status": { "type": "text", "nullable": false, "default": null },
+        "detail": { "type": "text", "nullable": true, "default": null },
+        "request_id": { "type": "bigint", "nullable": true, "default": null }
+      },
+      "grants": {
+        "anon": ["DELETE", "INSERT", "REFERENCES", "SELECT", "TRIGGER", "TRUNCATE", "UPDATE"],
+        "authenticated": ["DELETE", "INSERT", "REFERENCES", "SELECT", "TRIGGER", "TRUNCATE", "UPDATE"]
+      },
+      "policies": {}
+    },
     "public.ai_usage_burst": {
       "rls": true,
       "columns": {
@@ -148,6 +167,20 @@
         "vault.decrypted_secrets",
         "net.http_post",
         "github_report_watch_token",
+        "interval '45 minutes'",
+        "status = 'no_token'"
+      ]
+    },
+    "public.dispatch_deploy_health()": {
+      "returns": "text",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "config": ["search_path=public, net, vault"],
+      "grants": { "anon": [], "authenticated": [] },
+      "bodyMustInclude": [
+        "vault.decrypted_secrets",
+        "net.http_post",
+        "github_deploy_health_token",
         "interval '45 minutes'",
         "status = 'no_token'"
       ]

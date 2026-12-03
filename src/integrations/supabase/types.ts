@@ -167,11 +167,36 @@ export type Database = {
         }
         Relationships: []
       }
+      deploy_health_dispatches: {
+        Row: {
+          detail: string | null
+          dispatched_at: string
+          id: number
+          request_id: number | null
+          status: string
+        }
+        Insert: {
+          detail?: string | null
+          dispatched_at?: string
+          id?: number
+          request_id?: number | null
+          status: string
+        }
+        Update: {
+          detail?: string | null
+          dispatched_at?: string
+          id?: number
+          request_id?: number | null
+          status?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      dispatch_deploy_health: { Args: never; Returns: string }
       dispatch_report_watch: { Args: never; Returns: string }
       reserve_ai_credit: {
         Args: {

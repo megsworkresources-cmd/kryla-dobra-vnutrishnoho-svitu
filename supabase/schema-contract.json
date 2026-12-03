@@ -298,7 +298,7 @@
         "interval '2 hours'",
         "interval '45 minutes'",
         "settled_at is null",
-        "limit 3",
+        "limit 2",
         "broken"
       ]
     },

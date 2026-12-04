@@ -29,6 +29,34 @@
       },
       "policies": {}
     },
+    "public.client_error_events": {
+      "rls": true,
+      "columns": {
+        "bucket": { "type": "timestamp with time zone", "nullable": false, "default": null },
+        "kind": { "type": "text", "nullable": false, "default": null },
+        "route": { "type": "text", "nullable": false, "default": null },
+        "reports": { "type": "integer", "nullable": false, "default": "1" }
+      },
+      "grants": { "anon": [], "authenticated": [] },
+      "policies": {}
+    },
+    "public.client_error_alerts": {
+      "rls": true,
+      "columns": {
+        "id": { "type": "bigint", "nullable": false, "default": null },
+        "attempted_at": {
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        "status": { "type": "text", "nullable": false, "default": null },
+        "detail": { "type": "text", "nullable": true, "default": null },
+        "request_id": { "type": "bigint", "nullable": true, "default": null },
+        "http_status": { "type": "integer", "nullable": true, "default": null }
+      },
+      "grants": { "anon": [], "authenticated": [] },
+      "policies": {}
+    },
     "public.deploy_health_probes": {
       "rls": true,
       "columns": {
@@ -270,6 +298,42 @@
         "interval '30 days'"
       ]
     },
+    "public.record_client_error(text,text)": {
+      "returns": "void",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "config": ["search_path=public"],
+      "grants": { "anon": ["EXECUTE"], "authenticated": ["EXECUTE"] },
+      "bodyMustInclude": [
+        "on conflict (bucket, kind, route)",
+        "interval '1 minute'",
+        "least",
+        "interval '7 days'"
+      ]
+    },
+    "public.client_error_alert_kind()": {
+      "returns": "text",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "config": ["search_path=public"],
+      "grants": { "anon": [], "authenticated": [] },
+      "bodyMustInclude": ["interval '15 minutes'", "interval '75 minutes'", "reports"]
+    },
+    "public.alert_client_errors()": {
+      "returns": "text",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "config": ["search_path=public, net, vault"],
+      "grants": { "anon": [], "authenticated": [] },
+      "bodyMustInclude": [
+        "vault.decrypted_secrets",
+        "deploy_alert_webhook_url",
+        "net.http_post",
+        "deploy_alert_body",
+        "no_channel",
+        "net._http_response"
+      ]
+    },
     "public.alert_deploy_health()": {
       "returns": "text",
       "security": "DEFINER",
@@ -295,8 +359,8 @@
       "grants": { "anon": [], "authenticated": [] },
       "bodyMustInclude": [
         "stale_probe",
-        "interval '2 hours'",
         "interval '45 minutes'",
+        "min ago",
         "settled_at is null",
         "limit 2",
         "broken"

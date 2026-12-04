@@ -167,6 +167,54 @@ export type Database = {
         }
         Relationships: []
       }
+      client_error_alerts: {
+        Row: {
+          attempted_at: string
+          detail: string | null
+          http_status: number | null
+          id: number
+          request_id: number | null
+          status: string
+        }
+        Insert: {
+          attempted_at?: string
+          detail?: string | null
+          http_status?: number | null
+          id?: number
+          request_id?: number | null
+          status: string
+        }
+        Update: {
+          attempted_at?: string
+          detail?: string | null
+          http_status?: number | null
+          id?: number
+          request_id?: number | null
+          status?: string
+        }
+        Relationships: []
+      }
+      client_error_events: {
+        Row: {
+          bucket: string
+          kind: string
+          reports: number
+          route: string
+        }
+        Insert: {
+          bucket: string
+          kind: string
+          reports?: number
+          route: string
+        }
+        Update: {
+          bucket?: string
+          kind?: string
+          reports?: number
+          route?: string
+        }
+        Relationships: []
+      }
       deploy_health_probes: {
         Row: {
           deployed_commit: string | null
@@ -255,7 +303,9 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      alert_client_errors: { Args: never; Returns: string }
       alert_deploy_health: { Args: never; Returns: string }
+      client_error_alert_kind: { Args: never; Returns: string }
       deploy_alert_body: {
         Args: { p_message: string; p_url: string }
         Returns: Json
@@ -264,6 +314,10 @@ export type Database = {
       dispatch_report_watch: { Args: never; Returns: string }
       fire_deploy_health_probe: { Args: never; Returns: number }
       settle_deploy_health_probes: { Args: never; Returns: number }
+      record_client_error: {
+        Args: { p_kind: string; p_route: string }
+        Returns: undefined
+      }
       reserve_ai_credit: {
         Args: {
           p_burst_limit: number

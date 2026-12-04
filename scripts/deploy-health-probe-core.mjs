@@ -24,8 +24,12 @@
  * failure once the commit is old enough that its build should have shipped.
  */
 
-/** A probe older than this means the quarter-hourly job stopped firing or settling. */
-export const PROBE_MAX_AGE_HOURS = 2;
+/**
+ * A probe older than this means the quarter-hourly job stopped firing. Three missed slots
+ * and nine settle passes: one slow or dropped request is absorbed, a stopped job is not.
+ * The same 45 minutes `deploy-health-alert` waits before it calls a probe stale.
+ */
+export const PROBE_MAX_AGE_MINUTES = 45;
 
 /** A commit this recent may still be building; `behind` is a failure after it. */
 export const BEHIND_GRACE_MINUTES = 45;
@@ -54,7 +58,7 @@ const minutesSince = (at, now) =>
  *   alertChannel?: boolean | null,
  *   lastAlertStatus?: string | null,
  *   now?: number,
- *   maxAgeHours?: number,
+ *   maxAgeMinutes?: number,
  *   behindGraceMinutes?: number,
  * }} [inputs]
  * @returns {{ ok: boolean, problems: string[], line: string }}
@@ -72,7 +76,7 @@ export function evaluateDeployProbeHealth({
   alertChannel,
   lastAlertStatus,
   now = Date.now(),
-  maxAgeHours = PROBE_MAX_AGE_HOURS,
+  maxAgeMinutes = PROBE_MAX_AGE_MINUTES,
   behindGraceMinutes = BEHIND_GRACE_MINUTES,
 } = {}) {
   // A failure that reaches nobody is the failure this check exists to prevent, so a red
@@ -103,10 +107,10 @@ export function evaluateDeployProbeHealth({
     ]);
   }
 
-  const probeAgeHours = (now - fired) / 3_600_000;
-  if (probeAgeHours > maxAgeHours) {
+  const probeAgeMinutes = (now - fired) / 60_000;
+  if (probeAgeMinutes > maxAgeMinutes) {
     return fail([
-      `The last production probe was ${Math.round(probeAgeHours)} h ago; pg_cron job deploy-health-probe is not running.`,
+      `The last production probe was ${Math.round(probeAgeMinutes)} min ago; pg_cron job deploy-health-probe is not running.`,
     ]);
   }
 

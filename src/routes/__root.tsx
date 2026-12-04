@@ -16,6 +16,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { chunkRecoveryScript, reportClientError } from "../lib/client-error-beacon";
 import {
   ambientFor,
   playAmbient,
@@ -62,7 +63,9 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
+    // The document still answered 200, so nothing outside this browser can see it.
+    reportClientError("render", router.state.matches.at(-1)?.routeId ?? null);
+  }, [error, router]);
 
   return (
     <div className="flex min-h-dvh items-center justify-center bg-background px-4">
@@ -95,9 +98,6 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
-// Reload once when Safari can't load app files replaced by a newer publish.
-const STALE_CHUNK_RELOAD = `(function(){var k='tm-chunk-reload';function r(){try{var t=+sessionStorage.getItem(k)||0;if(Date.now()-t<10000)return;sessionStorage.setItem(k,String(Date.now()))}catch(e){}location.reload()}window.addEventListener('vite:preloadError',function(e){e.preventDefault();r()});window.addEventListener('unhandledrejection',function(e){var m=String(e.reason&&e.reason.message||e.reason||'');if(/Importing a module script failed|Failed to fetch dynamically imported module|error loading dynamically imported module/i.test(m))r()});window.addEventListener('error',function(e){var t=e.target;if(t&&t.tagName==='SCRIPT'&&t.type==='module')r()},true)})();`;
-
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
     meta: [
@@ -128,7 +128,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
     ],
-    scripts: [{ children: STALE_CHUNK_RELOAD }],
+    // Reload once when the browser can't load app files a newer publish replaced, and —
+    // in a real build — report it: a chunk that fails means this app never booted.
+    scripts: [{ children: chunkRecoveryScript({ report: import.meta.env.PROD }) }],
   }),
   shellComponent: RootShell,
   component: RootComponent,

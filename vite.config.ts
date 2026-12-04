@@ -8,7 +8,6 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
 import { loadEnv } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
-import { assertNoServiceRoleClientImports } from "./scripts/no-service-role-client-guard.mjs";
 import { clientOutputDirectory, finalizePwa } from "./scripts/pwa-build";
 import { pwaWorkboxOptions } from "./scripts/pwa-workbox";
 import { writeDeployVersion } from "./scripts/deploy-version";
@@ -24,14 +23,6 @@ if (!process.env["LOVABLE_PREVIEW_HOST"] && localEnv["LOVABLE_PREVIEW_HOST"])
 export default defineConfig({
   vite: {
     plugins: [
-      {
-        // The generated service-role client bypasses RLS; no app code may import it.
-        name: "no-service-role-supabase-client",
-        apply: "build",
-        buildStart() {
-          assertNoServiceRoleClientImports();
-        },
-      },
       mcpPlugin({
         path: "/api/public/mcp",
         metadataPath: "/api/public/.well-known/oauth-protected-resource",

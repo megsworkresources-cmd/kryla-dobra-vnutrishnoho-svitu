@@ -22,6 +22,16 @@ The production check also probes Supabase Auth with an expired token: it confirm
 
 The same check runs daily at 06:17 UTC in GitHub Actions (`.github/workflows/deploy-health.yml`) and can be started manually from the Actions tab with **Run workflow**. If it fails, the workflow opens or updates a GitHub issue assigned to the repository owner, so GitHub’s usual issue notifications apply; close the issue once the check is green.
 
+### Drilling the alert webhook
+
+After changing the alert webhook in Vault (`deploy_alert_webhook_url`), prove it still delivers:
+
+```sh
+bun run drill:deploy-alert
+```
+
+It inserts one synthetic `behind` probe, calls the real `alert_deploy_health()` — the function the `deploy-health-alert` cron runs — and fails unless the webhook accepts the message (2xx: 200 on Slack, ntfy and Google Chat, 204 on Discord). It then removes the probe, the alert and the pg_net response in a single statement, so the alert job can never report a recovery the drill caused. It refuses to run inside the six-hour cooldown of a real `behind` alert, where the message would be suppressed anyway. The alert functions are revoked from the API roles, so the drill needs a database connection: `SUPABASE_DB_URL`, or `SUPABASE_DB_PASSWORD` to assemble the pooler URI as `bun run db:drift` does.
+
 ### Checking a protected preview
 
 Preview deployments sit behind Vercel Authentication, so an unauthenticated `curl` gets a `302` to `vercel.com/sso-api` on every path and tells you nothing about the build. To read one from a terminal:

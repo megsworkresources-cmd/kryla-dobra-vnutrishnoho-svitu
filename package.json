@@ -26,6 +26,7 @@
     "check:reports": "node scripts/report-watch.mjs",
     "check:report-dispatch": "node scripts/report-watch-dispatch-health.mjs",
     "check:deploy-probe": "node scripts/deploy-health-probe-health.mjs",
+    "drill:deploy-alert": "node scripts/deploy-alert-drill.mjs",
     "check:preview": "node scripts/check-preview.mjs"
   },
   "overrides": {

@@ -26,8 +26,9 @@
  *      single statement, so no cron job can see the drill rows without the drill alert or
  *      report a recovery the drill caused.
  *
- * The probes and alerts are marked (`drill:` in a deploy detail, route `/drill` in a
- * client-error counter), and a later run removes anything an interrupted earlier run left
+ * The probes and alerts are marked (`drill:` in a deploy detail, route `/__drill` in a
+ * client-error counter, and `[drill] ` at the start of both messages), so a drill can never be
+ * mistaken for an incident, and a later run removes anything an interrupted earlier run left
  * behind — a synthetic `behind` probe would otherwise sit at the top of `deploy_health_probes`
  * and be alerted on for real, and a leftover counter would keep the client-error rate inflated.
  *
@@ -61,17 +62,22 @@ for (const file of [".env.local", ".env"]) {
 const PROBE_NOTE = "drill: production serves aaaaaaa, main is bbbbbbb";
 /** How the synthetic probe is recognised, both by this run and by the next one. */
 const PROBE_MARKER = "drill:%";
-/** How the alert row this drill created is recognised; the message starts with the kind. */
-const ALERT_MARKER = "[deploy-health] behind: drill:%";
 /**
- * The synthetic client-error counter's kind and route. `/drill` is not an app route, so the
- * counter is unmistakable and `client_error_alert_kind()` names it in the message it sends —
- * which is what marks the alert row for cleanup.
+ * How this drill's messages are recognised: both alert functions prefix a drill message with
+ * `[drill] `, the same text a person sees on the lock screen. It is also the cleanup marker.
+ */
+const DRILL_PREFIX = "[drill] ";
+const ALERT_MARKER = "[drill]%";
+/**
+ * The synthetic client-error counter's kind and route. `/__drill` cannot be an app route (the
+ * double underscore is reserved for this), so the counter is unmistakable and
+ * `client_error_alert_kind()` names it in the message it sends — which is what marks the
+ * message as a drill.
  */
 const CLIENT_KIND = "chunk";
-const CLIENT_ROUTE = "/drill";
-/** How the client-error alert row this drill created is recognised, by the route it names. */
-const CLIENT_ALERT_MARKER = "%/drill%";
+const CLIENT_ROUTE = "/__drill";
+/** The same prefix, since the client-error function marks a drill the same way. */
+const CLIENT_ALERT_MARKER = "[drill]%";
 /** The grace `deploy_health_alert_kind()` gives a merge before `behind` is an outage. */
 const BEHIND_GRACE_MINUTES = 45;
 const SITE = "https://kryla-dobra-vnutrishnoho-svitu.vercel.app";
@@ -111,7 +117,8 @@ if (values.help) {
       "Sends one synthetic `behind` verdict through public.alert_deploy_health() and one",
       "synthetic client-error jump through public.alert_client_errors(), fails unless the",
       "webhook answers 2xx to both, then deletes the alerts, the probe, the synthetic counter",
-      "and the pg_net responses in one statement. Needs a database connection: the alert",
+      "and the pg_net responses in one statement. Both messages start with `[drill] `, so a",
+      "drill can never be read as an incident. Needs a database connection: the alert",
       "functions are not callable through PostgREST.",
     ].join("\n"),
   );
@@ -374,7 +381,7 @@ async function reportCleanup() {
       `✗ cleanup left ${after.probes} drill probe(s), ${after.alerts} deploy alert(s), ` +
         `${after.client_alerts} client-error alert(s) and ${after.events} synthetic counter(s); ` +
         "delete them by hand: delete from public.deploy_health_probes where detail like 'drill:%'; " +
-        "delete from public.client_error_events where route = '/drill';",
+        "delete from public.client_error_events where route = '/__drill';",
     );
     process.exitCode = 1;
     return false;
@@ -528,6 +535,13 @@ try {
           "✗ alert_deploy_health() reported a behind alert but queued no pg_net request; check the function and pg_net.",
         );
         process.exitCode = 1;
+      } else if (!String(drill.alert.detail ?? "").startsWith(DRILL_PREFIX)) {
+        // The message is already on its way; the drill still reports the regression loudly,
+        // because a drill that reads like an outage is the failure this marker prevents.
+        console.error(
+          `✗ the drill's deploy message does not start with "${DRILL_PREFIX}", so it would read as a real incident: ${drill.alert.detail}`,
+        );
+        process.exitCode = 1;
       } else {
         console.log(
           `✓ alert_deploy_health() queued a behind alert as pg_net request ${drill.alert.request_id}`,
@@ -615,6 +629,11 @@ try {
           "✗ alert_client_errors() reported a send but queued no pg_net request; check the function and pg_net.",
         );
         process.exitCode = 1;
+      } else if (!String(client.alert.detail ?? "").startsWith(DRILL_PREFIX)) {
+        console.error(
+          `✗ the drill's client-error message does not start with "${DRILL_PREFIX}", so it would read as a real incident: ${client.alert.detail}`,
+        );
+        process.exitCode = 1;
       } else {
         console.log(
           `✓ alert_client_errors() queued a client-error alert as pg_net request ${client.alert.request_id}`,
@@ -687,7 +706,7 @@ if (interruptedBy) {
         ? `✗ drill interrupted by ${interruptedBy} before it proved delivery. Its probe, alerts ` +
           "and pg_net rows are deleted, so the alert jobs will not report the drill."
         : `✗ drill interrupted by ${interruptedBy} and the cleanup above did not finish: remove ` +
-          "its rows by hand before the next alert job runs.",
+          `its rows by hand before the next alert job runs (drill rows are marked \`${DRILL_PREFIX.trim()}\`).`,
   );
 } else if (process.exitCode === 1) {
   console.error(

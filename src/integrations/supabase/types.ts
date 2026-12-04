@@ -305,6 +305,7 @@ export type Database = {
     Functions: {
       alert_client_errors: { Args: never; Returns: string }
       alert_deploy_health: { Args: never; Returns: string }
+      alert_pipeline_state: { Args: never; Returns: Json }
       client_error_alert_kind: { Args: never; Returns: string }
       deploy_alert_body: {
         Args: { p_message: string; p_url: string }

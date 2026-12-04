@@ -70,6 +70,14 @@ jobs:
         # posts a bad verdict to the webhook in Vault `deploy_alert_webhook_url` within
         # minutes; this step says so when that webhook is missing or was rejected.
         run: node scripts/deploy-health-probe-health.mjs
+      - name: Check the alert jobs
+        # The step above reads the verdict and the last alert row. It cannot see a job that
+        # stopped posting: the alert table just stops growing and its last `sent` row still
+        # looks healthy. This reads pg_cron's own run history and the verdict on record, so
+        # a missing, paused, silent, failed or hung `deploy-health-alert` or
+        # `client-error-alert`, a bad verdict with no alert behind it, or a client-error jump
+        # that was never sent is red instead of silent.
+        run: node scripts/deploy-alert-health.mjs
       - name: Check the hourly report dispatch
         # The safety watch no longer relies on GitHub's scheduler: pg_cron job
         # `report-watch-dispatch` asks for the workflow every hour at :07. A missing
@@ -88,8 +96,9 @@ jobs:
           # collapses on the runner and the step then died with exit 127 instead of
           # filing the issue.
           BODY: |
-            A production check failed: the deployment health check, the hourly production
-            probe, or the hourly report dispatch. The failed step in the run log says which.
+            A production check failed: the deployment health check, the production probe,
+            the alert jobs that deliver a bad verdict, or the hourly report dispatch. The
+            failed step in the run log says which.
 
             - Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
             - Trigger: ${{ github.event_name }}

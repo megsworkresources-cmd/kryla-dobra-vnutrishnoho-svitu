@@ -351,6 +351,19 @@
         "net._http_response"
       ]
     },
+    "public.alert_pipeline_state()": {
+      "returns": "jsonb",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "config": ["search_path=public"],
+      "grants": { "anon": ["EXECUTE"], "authenticated": ["EXECUTE"] },
+      "bodyMustInclude": [
+        "deploy_health_alert_kind",
+        "client_error_alert_kind",
+        "interval '15 minutes'",
+        "interval '10 minutes'"
+      ]
+    },
     "public.deploy_health_alert_kind()": {
       "returns": "text[]",
       "security": "DEFINER",

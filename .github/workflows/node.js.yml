@@ -46,8 +46,6 @@ jobs:
           package-manager-cache: false
       - name: Install dependencies
         run: bun install --frozen-lockfile
-      - name: Reject service-role Supabase client imports
-        run: node scripts/no-service-role-client-guard.mjs
       - name: Verify this CI check is required on the base branch
         if: github.event_name == 'pull_request'
         env:

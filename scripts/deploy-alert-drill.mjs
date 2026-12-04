@@ -1,29 +1,35 @@
 #!/usr/bin/env node
 /**
- * Drills the deploy-alert webhook end to end, so "does a bad verdict still reach me?" has an
- * answer in one command after the webhook or its Vault secret changes.
+ * Drills both alert paths that post to `deploy_alert_webhook_url`, so "does a bad verdict (or a
+ * broken page) still reach me?" has an answer in one command after the webhook or its Vault
+ * secret changes.
  *
  *   bun run drill:deploy-alert
  *   SUPABASE_DB_PASSWORD='...' bun run drill:deploy-alert
  *   node scripts/deploy-alert-drill.mjs --timeout 120
  *   (Ctrl-C at any point during the wait still removes the rows; see below.)
  *
- * What it does, in the order the pipeline does it:
+ * What it does, in the order each pipeline does it:
  *
  *   1. inserts one synthetic settled probe with status `behind`, a main merge an hour old and
  *      two made-up commits — the same row shape `deploy-health-probe-settle` writes;
  *   2. calls `public.alert_deploy_health()` itself, the function pg_cron job
  *      `deploy-health-alert` runs, so the real verdict, cooldown, channel detection, message
  *      body and pg_net POST are all exercised;
- *   3. waits for pg_net's answer and fails unless the webhook accepted the message (2xx: 200
+ *   3. inserts one synthetic client-error counter big enough for `client_error_alert_kind()`
+ *      to call it a jump, and calls `public.alert_client_errors()` — the function job
+ *      `client-error-alert` runs — because that path has its own cooldown and its own
+ *      message, and posts to the same URL in a different body shape;
+ *   4. waits for pg_net's answer to each and fails unless the webhook accepted both (2xx: 200
  *      on Slack, ntfy and Google Chat, 204 on Discord);
- *   4. removes the probe, the alert and the pg_net response in a single statement, so the
- *      alert job can never see the drill probe without the drill alert or report a recovery
- *      the drill caused.
+ *   5. removes both alerts, the probe, the synthetic counter and the pg_net responses in a
+ *      single statement, so no cron job can see the drill rows without the drill alert or
+ *      report a recovery the drill caused.
  *
- * The drill row is marked `drill:` in its detail, and a later run removes any drill row an
- * interrupted earlier run left behind — a synthetic `behind` probe would otherwise sit at the
- * top of `deploy_health_probes` and be alerted on for real.
+ * The probes and alerts are marked (`drill:` in a deploy detail, route `/drill` in a
+ * client-error counter), and a later run removes anything an interrupted earlier run left
+ * behind — a synthetic `behind` probe would otherwise sit at the top of `deploy_health_probes`
+ * and be alerted on for real, and a leftover counter would keep the client-error rate inflated.
  *
  * Ctrl-C and SIGTERM are handled rather than left to kill the process: the wait stops at once,
  * the same single-statement cleanup runs, and only then does the drill exit with 130 or 143.
@@ -57,12 +63,34 @@ const PROBE_NOTE = "drill: production serves aaaaaaa, main is bbbbbbb";
 const PROBE_MARKER = "drill:%";
 /** How the alert row this drill created is recognised; the message starts with the kind. */
 const ALERT_MARKER = "[deploy-health] behind: drill:%";
+/**
+ * The synthetic client-error counter's kind and route. `/drill` is not an app route, so the
+ * counter is unmistakable and `client_error_alert_kind()` names it in the message it sends —
+ * which is what marks the alert row for cleanup.
+ */
+const CLIENT_KIND = "chunk";
+const CLIENT_ROUTE = "/drill";
+/** How the client-error alert row this drill created is recognised, by the route it names. */
+const CLIENT_ALERT_MARKER = "%/drill%";
 /** The grace `deploy_health_alert_kind()` gives a merge before `behind` is an outage. */
 const BEHIND_GRACE_MINUTES = 45;
 const SITE = "https://kryla-dobra-vnutrishnoho-svitu.vercel.app";
 
-/** The cooldown `alert_deploy_health()` applies to a repeat of the same kind. */
+/**
+ * The cooldown both `alert_deploy_health()` and `alert_client_errors()` apply: a failed send
+ * is retried after half an hour, a delivered one is not repeated for six.
+ */
 const COOLDOWN_MS = { failed: 30 * 60_000, delivered: 6 * 60 * 60_000 };
+
+/** Whether an alert function would answer `recent` for a new attempt right now. */
+function insideCooldown(status, at) {
+  if (!status || !at) return false;
+  const cooldown = COOLDOWN_MS[status === "failed" ? "failed" : "delivered"];
+  return Date.now() - new Date(at).getTime() < cooldown;
+}
+
+/** How long ago a cooldown's last attempt was, in whole minutes. */
+const minutesAgo = (at) => Math.round((Date.now() - new Date(at).getTime()) / 60_000);
 
 const { values } = parseArgs({
   options: {
@@ -78,12 +106,13 @@ if (values.help) {
       "Usage: node scripts/deploy-alert-drill.mjs [--url <connection string>] [--timeout <seconds>]",
       "",
       "  --url      connection string; otherwise read from the environment",
-      "  --timeout  how long to wait for the webhook's answer, in seconds (default 60)",
+      "  --timeout  how long to wait for each webhook answer, in seconds (default 60)",
       "",
-      "Sends one synthetic `behind` verdict through public.alert_deploy_health(), fails unless",
-      "the webhook answers 2xx, then deletes the probe, the alert and the pg_net response in",
-      "one statement. Needs a database connection: the alert functions are not callable",
-      "through PostgREST.",
+      "Sends one synthetic `behind` verdict through public.alert_deploy_health() and one",
+      "synthetic client-error jump through public.alert_client_errors(), fails unless the",
+      "webhook answers 2xx to both, then deletes the alerts, the probe, the synthetic counter",
+      "and the pg_net responses in one statement. Needs a database connection: the alert",
+      "functions are not callable through PostgREST.",
     ].join("\n"),
   );
   process.exit(0);
@@ -190,7 +219,7 @@ function onSignal(signal) {
     process.exit(SIGNAL_EXIT[signal] ?? 1);
   }
   interruptedBy = signal;
-  console.log(`! ${signal}: stopping the drill and removing its probe, alert and pg_net row…`);
+  console.log(`! ${signal}: stopping the drill and removing its probe, alerts and pg_net rows…`);
   wakeFromWait?.();
 }
 
@@ -202,48 +231,82 @@ function stopped() {
 }
 
 /** Delete any drill rows, including ones an interrupted earlier run left behind. */
-async function removeDrillRows(probeId, alertId) {
+async function removeDrillRows(probeId, alertId, clientAlertId) {
   const [counts] = await sql`
-    with drill_alert as (
+    with deploy_alert as (
       delete from public.deploy_health_alerts
       where id = ${alertId}
          or detail like ${ALERT_MARKER}
          or detail like ${PROBE_MARKER}
       returning request_id
+    ), client_alert as (
+      delete from public.client_error_alerts
+      where id = ${clientAlertId} or detail like ${CLIENT_ALERT_MARKER}
+      returning request_id
     ), drill_net as (
       delete from net._http_response
-      where id in (select request_id from drill_alert where request_id is not null)
+      where id in (
+        select request_id from deploy_alert where request_id is not null
+        union
+        select request_id from client_alert where request_id is not null
+      )
       returning id
     ), drill_probe as (
       delete from public.deploy_health_probes
       where id = ${probeId} or detail like ${PROBE_MARKER}
       returning id
+    ), drill_events as (
+      delete from public.client_error_events where route = ${CLIENT_ROUTE} returning kind
     )
     select
       (select count(*)::int from drill_probe) as probes,
-      (select count(*)::int from drill_alert) as alerts,
-      (select count(*)::int from drill_net) as responses
+      (select count(*)::int from deploy_alert) as alerts,
+      (select count(*)::int from client_alert) as client_alerts,
+      (select count(*)::int from drill_net) as responses,
+      (select count(*)::int from drill_events) as events
   `;
   return counts;
 }
 
-/** Wait for pg_net to record an answer to the drill's request. */
-async function waitForAnswer(alertId, deadline) {
+/** The deploy alert row and pg_net's answer to its request. */
+async function readDeployAnswer(id) {
+  const [row] = await sql`
+    select
+      a.status,
+      a.http_status,
+      r.status_code,
+      to_jsonb(r) ->> 'timed_out' as timed_out,
+      to_jsonb(r) ->> 'error_msg' as error_msg
+    from public.deploy_health_alerts a
+    left join net._http_response r on r.id = a.request_id
+    where a.id = ${id}
+  `;
+  return row;
+}
+
+/** The client-error alert row and pg_net's answer to its request. */
+async function readClientAnswer(id) {
+  const [row] = await sql`
+    select
+      a.status,
+      a.http_status,
+      r.status_code,
+      to_jsonb(r) ->> 'timed_out' as timed_out,
+      to_jsonb(r) ->> 'error_msg' as error_msg
+    from public.client_error_alerts a
+    left join net._http_response r on r.id = a.request_id
+    where a.id = ${id}
+  `;
+  return row;
+}
+
+/** Wait for pg_net to record an answer to one alert's request. */
+async function waitForAnswer(deadline, read) {
   for (;;) {
     // Checked here as well as after the call: an interrupt wakes the sleep below, and the
     // cleanup must not wait for pg_net's answer or the whole timeout to start.
     stopped();
-    const [row] = await sql`
-      select
-        a.status,
-        a.http_status,
-        r.status_code,
-        to_jsonb(r) ->> 'timed_out' as timed_out,
-        to_jsonb(r) ->> 'error_msg' as error_msg
-      from public.deploy_health_alerts a
-      left join net._http_response r on r.id = a.request_id
-      where a.id = ${alertId}
-    `;
+    const row = await read();
     // The alert job may settle the row and delete the response first; either source counts.
     const code = row?.http_status ?? row?.status_code ?? null;
     if (!row || row.status !== "queued" || code !== null) return { ...row, code };
@@ -252,28 +315,74 @@ async function waitForAnswer(alertId, deadline) {
   }
 }
 
+/**
+ * Settle one queued alert the way its cron job would, then judge pg_net's answer. Both legs
+ * post to the same URL, so they fail in the same ways and are judged the same way.
+ */
+async function settleAndJudge(leg, answer, settle) {
+  const code = answer?.code ?? null;
+
+  if (answer?.status === "queued" && code !== null) {
+    // Settle it the way the cron job would, so the assertion reads a final row.
+    await settle(code);
+  }
+
+  if (code === null) {
+    console.error(
+      [
+        `✗ pg_net recorded no answer to the ${leg} message within ${timeoutSeconds} s; the webhook did not reply.`,
+        answer?.timed_out === "true"
+          ? "  pg_net timed out on the request: the URL is reachable but slow."
+          : answer?.error_msg
+            ? `  pg_net error: ${answer.error_msg}`
+            : "  Check the URL and that the endpoint is up.",
+      ].join("\n"),
+    );
+    process.exitCode = 1;
+    return false;
+  }
+
+  if (!(code >= 200 && code < 300)) {
+    console.error(
+      `✗ the webhook rejected the ${leg} message with HTTP ${code}; check deploy_alert_webhook_url.`,
+    );
+    process.exitCode = 1;
+    return false;
+  }
+
+  const note = code === 200 ? "" : " (Discord answers 204 for a delivered message)";
+  console.log(`✓ the webhook accepted the ${leg} message: HTTP ${code}${note}`);
+  return true;
+}
+
 /** Remove the drill rows and confirm the real probe is the one the alert job will read. */
 async function reportCleanup() {
-  const cleaned = await removeDrillRows(probeId, alertId);
+  const cleaned = await removeDrillRows(probeId, alertId, clientAlertId);
   const [after] = await sql`
     select
       (select count(*)::int from public.deploy_health_probes where detail like ${PROBE_MARKER}) as probes,
       (select count(*)::int from public.deploy_health_alerts
         where detail like ${ALERT_MARKER} or detail like ${PROBE_MARKER}) as alerts,
+      (select count(*)::int from public.client_error_alerts
+        where detail like ${CLIENT_ALERT_MARKER}) as client_alerts,
+      (select count(*)::int from public.client_error_events where route = ${CLIENT_ROUTE}) as events,
       (select status from public.deploy_health_probes
         where settled_at is not null order by fired_at desc limit 1) as latest_status
   `;
-  if (after.probes || after.alerts) {
+  if (after.probes || after.alerts || after.client_alerts || after.events) {
     console.error(
-      `✗ cleanup left ${after.probes} drill probe(s) and ${after.alerts} drill alert(s); ` +
-        `delete them by hand: delete from public.deploy_health_probes where detail like 'drill:%';`,
+      `✗ cleanup left ${after.probes} drill probe(s), ${after.alerts} deploy alert(s), ` +
+        `${after.client_alerts} client-error alert(s) and ${after.events} synthetic counter(s); ` +
+        "delete them by hand: delete from public.deploy_health_probes where detail like 'drill:%'; " +
+        "delete from public.client_error_events where route = '/drill';",
     );
     process.exitCode = 1;
     return false;
   }
   console.log(
-    `✓ cleaned up atomically: ${cleaned.probes} probe(s), ${cleaned.alerts} alert(s), ` +
-      `${cleaned.responses} pg_net response(s); latest real probe is ${after.latest_status}`,
+    `✓ cleaned up atomically: ${cleaned.probes} probe(s), ${cleaned.alerts} deploy alert(s), ` +
+      `${cleaned.client_alerts} client-error alert(s), ${cleaned.responses} pg_net response(s), ` +
+      `${cleaned.events} synthetic counter(s); latest real probe is ${after.latest_status}`,
   );
   // Nothing is left to protect: let the next Ctrl-C kill the process the ordinary way.
   for (const signal of Object.keys(SIGNAL_EXIT)) process.off(signal, onSignal);
@@ -282,21 +391,25 @@ async function reportCleanup() {
 
 let probeId = null;
 let alertId = null;
+let clientAlertId = null;
 let delivered = false;
-/** Set before the drill's transaction, so an interrupt inside it still triggers cleanup. */
+let clientDelivered = false;
+/** Set before a drill transaction, so an interrupt inside it still triggers cleanup. */
 let drillAttempted = false;
+let clientDrillAttempted = false;
 let cleanupTried = false;
 let cleanupOk = false;
 
 try {
   // Before reading the alert history: a drill row an interrupted run left behind would
   // otherwise look like a real `behind` alert inside its cooldown and block this run.
-  const leftovers = await removeDrillRows(null, null);
+  const leftovers = await removeDrillRows(null, null, null);
   stopped();
-  if (leftovers.probes || leftovers.alerts || leftovers.responses) {
+  if (leftovers.probes || leftovers.alerts || leftovers.client_alerts || leftovers.events) {
     console.log(
       `! removed an earlier unfinished drill: ${leftovers.probes} probe(s), ` +
-        `${leftovers.alerts} alert(s), ${leftovers.responses} response(s)`,
+        `${leftovers.alerts} deploy alert(s), ${leftovers.client_alerts} client-error alert(s), ` +
+        `${leftovers.events} counter(s), ${leftovers.responses} response(s)`,
     );
   }
 
@@ -311,6 +424,10 @@ try {
         where status <> 'no_channel' order by attempted_at desc limit 1) as last_status,
       (select attempted_at from public.deploy_health_alerts
         where status <> 'no_channel' order by attempted_at desc limit 1) as last_at,
+      (select status from public.client_error_alerts
+        where status <> 'no_channel' order by attempted_at desc limit 1) as client_status,
+      (select attempted_at from public.client_error_alerts
+        where status <> 'no_channel' order by attempted_at desc limit 1) as client_at,
       (select status from public.deploy_health_probes
         where settled_at is not null order by fired_at desc limit 1) as real_status
   `;
@@ -325,24 +442,39 @@ try {
     );
     process.exitCode = 1;
   } else {
-    if (state.last_kind === "behind" && state.last_at) {
-      const cooldown = COOLDOWN_MS[state.last_status === "failed" ? "failed" : "delivered"];
-      const age = Date.now() - new Date(state.last_at).getTime();
-      if (age < cooldown) {
-        console.error(
-          [
-            `✗ a real behind alert was attempted ${Math.round(age / 60_000)} min ago ` +
-              `(${state.last_status}); alert_deploy_health() would answer "recent" and send nothing.`,
-            "  The drill proves nothing inside that cooldown — rerun after it, or check the",
-            "  last delivery directly:",
-            "    select attempted_at, kind, status, http_status, detail from public.deploy_health_alerts order by attempted_at desc limit 5;",
-          ].join("\n"),
-        );
-        process.exitCode = 1;
-      }
+    // Each leg refuses only itself: one can be inside its cooldown while the other is free,
+    // and both post to the same URL, so one command drills both.
+    const deployBlocked =
+      state.last_kind === "behind" && insideCooldown(state.last_status, state.last_at);
+    const clientBlocked = insideCooldown(state.client_status, state.client_at);
+
+    if (deployBlocked) {
+      console.error(
+        [
+          `✗ a real behind alert was attempted ${minutesAgo(state.last_at)} min ago ` +
+            `(${state.last_status}); alert_deploy_health() would answer "recent" and send nothing.`,
+          "  That leg proves nothing inside its cooldown — rerun after it, or check the",
+          "  last delivery directly:",
+          "    select attempted_at, kind, status, http_status, detail from public.deploy_health_alerts order by attempted_at desc limit 5;",
+        ].join("\n"),
+      );
+      process.exitCode = 1;
     }
 
-    if (process.exitCode !== 1) {
+    if (clientBlocked) {
+      console.error(
+        [
+          `✗ a real client-error alert was attempted ${minutesAgo(state.client_at)} min ago ` +
+            `(${state.client_status}); alert_client_errors() would answer "recent" and send nothing.`,
+          "  That leg proves nothing inside its cooldown — rerun after it, or check the",
+          "  last delivery directly:",
+          "    select attempted_at, status, http_status, detail from public.client_error_alerts order by attempted_at desc limit 5;",
+        ].join("\n"),
+      );
+      process.exitCode = 1;
+    }
+
+    if (!deployBlocked) {
       // From here on the rows may exist, so every exit path — including an interrupt — must
       // run the cleanup, even if the transaction never returned their ids.
       drillAttempted = true;
@@ -401,51 +533,116 @@ try {
           `✓ alert_deploy_health() queued a behind alert as pg_net request ${drill.alert.request_id}`,
         );
 
-        const answer = await waitForAnswer(alertId, Date.now() + timeoutSeconds * 1000);
-        stopped();
-        const code = answer?.code ?? null;
-
-        if (answer?.status === "queued" && code !== null) {
-          // Settle it the way the alert job would, so the assertion reads a final row.
-          await sql`
-            update public.deploy_health_alerts
-            set http_status = ${code},
-                status = case when ${code}::int between 200 and 299 then 'sent' else 'failed' end
-            where id = ${alertId} and status = 'queued'
-          `;
-        }
-
-        if (code === null) {
-          console.error(
-            [
-              `✗ pg_net recorded no answer within ${timeoutSeconds} s; the webhook did not reply.`,
-              answer?.timed_out === "true"
-                ? "  pg_net timed out on the request: the URL is reachable but slow."
-                : answer?.error_msg
-                  ? `  pg_net error: ${answer.error_msg}`
-                  : "  Check the URL and that the endpoint is up.",
-            ].join("\n"),
-          );
-          process.exitCode = 1;
-        } else if (!(code >= 200 && code < 300)) {
-          console.error(
-            `✗ the webhook rejected the drill message with HTTP ${code}; check deploy_alert_webhook_url.`,
-          );
-          process.exitCode = 1;
-        } else {
-          delivered = true;
-          const note = code === 200 ? "" : " (Discord answers 204 for a delivered message)";
-          console.log(`✓ the webhook accepted the message: HTTP ${code}${note}`);
-          console.log(`  message: ${drill.alert.detail}`);
-        }
-      }
-
-      if (state.real_status && state.real_status !== "in_sync") {
-        console.warn(
-          `! the newest real probe is "${state.real_status}": the drill touches its own rows ` +
-            "only, so the alert job may report the real verdict after cleanup.",
+        const answer = await waitForAnswer(Date.now() + timeoutSeconds * 1000, () =>
+          readDeployAnswer(alertId),
         );
+        stopped();
+        delivered = await settleAndJudge(
+          "deploy",
+          answer,
+          (code) => sql`
+          update public.deploy_health_alerts
+          set http_status = ${code},
+              status = case when ${code}::int between 200 and 299 then 'sent' else 'failed' end
+          where id = ${alertId} and status = 'queued'
+        `,
+        );
+        if (delivered) console.log(`  message: ${drill.alert.detail}`);
       }
+    }
+
+    if (!clientBlocked) {
+      clientDrillAttempted = true;
+      stopped();
+      // Same one-transaction shape as the deploy leg: the synthetic counter and the call that
+      // reads it commit together, so `client-error-alert` cannot see the spike on its own and
+      // post a second, unexplained message.
+      const client = await sql.begin(async (tx) => {
+        const [synthetic] = await tx`
+          insert into public.client_error_events as e (bucket, kind, route, reports)
+          values (
+            date_trunc('minute', now()),
+            ${CLIENT_KIND},
+            ${CLIENT_ROUTE},
+            -- Ten reports in the window is the floor of the jump rule; three times the hour
+            -- before it is the other half, so the counter is sized from that baseline.
+            least(500, greatest(10, 3 * ceil(coalesce((
+              select sum(reports) / 4.0
+              from public.client_error_events
+              where bucket >= date_trunc('minute', now()) - interval '75 minutes'
+                and bucket < date_trunc('minute', now()) - interval '15 minutes'
+            ), 0))::integer + 1))
+          )
+          on conflict (bucket, kind, route) do update set reports = excluded.reports
+          returning reports
+        `;
+        const [call] = await tx`select public.alert_client_errors() as kind`;
+        const [alert] = await tx`
+          select id, request_id, status, detail
+          from public.client_error_alerts
+          where detail like ${CLIENT_ALERT_MARKER} and request_id is not null
+          order by id desc
+          limit 1
+        `;
+        return {
+          reports: synthetic?.reports ?? null,
+          kind: call?.kind ?? null,
+          alert: alert ?? null,
+        };
+      });
+
+      clientAlertId = client.alert?.id ?? null;
+      stopped();
+
+      console.log(
+        `✓ synthetic client-error spike: ${client.reports} reports on ${CLIENT_ROUTE} in one minute`,
+      );
+
+      if (client.kind !== "sent") {
+        console.error(
+          [
+            `✗ alert_client_errors() answered "${client.kind}", not "sent".`,
+            client.kind === "recent"
+              ? "  A client-error alert was sent inside its cooldown; rerun after it."
+              : client.kind === "no_channel"
+                ? "  The webhook secret exists but the function saw no channel; check deploy_alert_webhook_url."
+                : "  The synthetic counter could not clear the jump rule: the real rate is high enough that one counter cannot stand out, which usually means the alert is already firing — check public.client_error_alerts.",
+          ].join("\n"),
+        );
+        process.exitCode = 1;
+      } else if (!client.alert?.request_id) {
+        console.error(
+          "✗ alert_client_errors() reported a send but queued no pg_net request; check the function and pg_net.",
+        );
+        process.exitCode = 1;
+      } else {
+        console.log(
+          `✓ alert_client_errors() queued a client-error alert as pg_net request ${client.alert.request_id}`,
+        );
+
+        const answer = await waitForAnswer(Date.now() + timeoutSeconds * 1000, () =>
+          readClientAnswer(clientAlertId),
+        );
+        stopped();
+        clientDelivered = await settleAndJudge(
+          "client-error",
+          answer,
+          (code) => sql`
+          update public.client_error_alerts
+          set http_status = ${code},
+              status = case when ${code}::int between 200 and 299 then 'sent' else 'failed' end
+          where id = ${clientAlertId} and status = 'queued'
+        `,
+        );
+        if (clientDelivered) console.log(`  message: ${client.alert.detail}`);
+      }
+    }
+
+    if (state.real_status && state.real_status !== "in_sync") {
+      console.warn(
+        `! the newest real probe is "${state.real_status}": the drill touches its own rows ` +
+          "only, so the alert job may report the real verdict after cleanup.",
+      );
     }
   }
 } catch (error) {
@@ -458,7 +655,13 @@ try {
   try {
     // Nothing was created when the drill stopped before its transaction, so there is
     // nothing to remove and no second connection error to report.
-    if (drillAttempted || probeId !== null || alertId !== null) {
+    if (
+      drillAttempted ||
+      clientDrillAttempted ||
+      probeId !== null ||
+      alertId !== null ||
+      clientAlertId !== null
+    ) {
       cleanupTried = true;
       cleanupOk = await reportCleanup();
     }
@@ -479,18 +682,22 @@ if (interruptedBy) {
   console.error(
     !cleanupTried
       ? `✗ drill interrupted by ${interruptedBy} before it created any drill row, so the ` +
-          "alert job has nothing of the drill's to report."
+          "alert jobs have nothing of the drill's to report."
       : cleanupOk
-        ? `✗ drill interrupted by ${interruptedBy} before it proved delivery. Its probe, alert ` +
-          "and pg_net row are deleted, so the alert job will not report the drill."
+        ? `✗ drill interrupted by ${interruptedBy} before it proved delivery. Its probe, alerts ` +
+          "and pg_net rows are deleted, so the alert jobs will not report the drill."
         : `✗ drill interrupted by ${interruptedBy} and the cleanup above did not finish: remove ` +
           "its rows by hand before the next alert job runs.",
   );
 } else if (process.exitCode === 1) {
   console.error(
-    "The drill did not prove delivery. The alert path itself is unchanged: probe -> " +
-      "deploy-health-alert -> alert_deploy_health() -> pg_net -> deploy_alert_webhook_url.",
+    "The drill did not prove every path. The paths themselves are unchanged: probe -> " +
+      "deploy-health-alert -> alert_deploy_health() -> pg_net, and client errors -> " +
+      "client-error-alert -> alert_client_errors() -> pg_net, both to deploy_alert_webhook_url.",
   );
-} else if (delivered) {
-  console.log("✓ drill complete: a behind verdict reaches the webhook, and the rows are gone.");
+} else if (delivered && clientDelivered) {
+  console.log(
+    "✓ drill complete: a behind verdict and a client-error jump both reach the webhook, and " +
+      "the rows are gone.",
+  );
 }

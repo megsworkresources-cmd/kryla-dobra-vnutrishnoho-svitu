@@ -14,9 +14,11 @@
  * or the late daily run. That needs a URL, not a PAT — and when the URL is missing the
  * probe still records `no_channel`, which this reports instead of passing quietly.
  *
- * The same probe also fetches two real pages (the home page and the world map) and requires
- * a 200 whose HTML still carries that page's `<title>` (`20261203090000`), so a commit that
- * shipped but no longer renders settles `broken` instead of passing as current.
+ * The same probe also fetches six real pages (home, world map, story, games, clouds and
+ * resources) and requires a 200 whose HTML still carries that page's `<title>`
+ * (`20261203090000`, extended from two pages in `20261204120000`), so a commit that shipped
+ * but no longer renders settles `broken` instead of passing as current — including when only
+ * a child route broke.
  *
  * There is no idle state here: production is either being compared with main on a clock or
  * it is not, so a stopped job, a live site that fell behind and an unreadable GitHub answer

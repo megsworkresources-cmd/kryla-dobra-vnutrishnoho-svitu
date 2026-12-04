@@ -26,9 +26,10 @@
  * minutes, so the same grace applies there without duplicating the rate rule in JavaScript.
  *
  * The third rule is for the drill: an interrupted run leaves its probe, its alerts and its
- * client-error counter (`/__drill` in `client_error_events`) behind, and that counter is read
- * by `client-error-alert` itself, so it can trip the real rate all by itself. Any leftover
- * is red until the next `bun run drill:deploy-alert` sweeps it.
+ * client-error counter (`/__drill` in `client_error_events`) behind. The counter is left out
+ * of the real rate by `client_error_alert_kind()` (`20261204140000`) unless the caller set
+ * `tykhe.drill` for its own transaction, so it can no longer page anyone; any leftover is
+ * still red until the next `bun run drill:deploy-alert` sweeps it.
  */
 
 /** Four missed slots of a five-minute job. One slow or dropped run is absorbed. */
@@ -166,7 +167,7 @@ export function evaluateAlertPipelineHealth(row = {}, { now = Date.now() } = {})
     count(row["drill_events"]);
   if (leftovers > 0) {
     problems.push(
-      `An interrupted drill left ${count(row["drill_probes"])} probe(s), ${count(row["drill_alerts"])} deploy alert(s), ${count(row["drill_client_alerts"])} client-error alert(s) and ${count(row["drill_events"])} client-error counter(s) behind; the next \`bun run drill:deploy-alert\` removes them, and until then a synthetic verdict is in the real history and a synthetic counter is in the real rate.`,
+      `An interrupted drill left ${count(row["drill_probes"])} probe(s), ${count(row["drill_alerts"])} deploy alert(s), ${count(row["drill_client_alerts"])} client-error alert(s) and ${count(row["drill_events"])} client-error counter(s) behind; the next \`bun run drill:deploy-alert\` removes them, and until then a synthetic verdict is in the real history (the real rate leaves the counters out).`,
     );
   }
 

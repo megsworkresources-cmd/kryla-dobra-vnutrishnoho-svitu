@@ -3,8 +3,10 @@
  * Goes red when the jobs that deliver an alert stop delivering: when `deploy-health-alert` or
  * `client-error-alert` stops firing, when a bad production verdict has no alert row behind it,
  * when a client-error jump has not been sent, or when an interrupted drill left rows in the
- * real history — its probe, its alerts, or the client-error counter `client_error_alert`
- * reads to decide a jump.
+ * real history — its probe or its alerts. Its client-error counter cannot page anyone
+ * (`client_error_alert_kind()` leaves `/__drill` out unless the drill's own transaction set
+ * `tykhe.drill`), but it is still counted, because a sweep it did not finish is still a
+ * sweep that did not finish.
  *
  *   node scripts/deploy-alert-health.mjs
  *
@@ -54,7 +56,7 @@ console.error(
     "Then what was actually attempted:",
     "  select attempted_at, kind, status, http_status, detail from public.deploy_health_alerts order by attempted_at desc limit 5;",
     "  select attempted_at, status, http_status, detail from public.client_error_alerts order by attempted_at desc limit 5;",
-    "A drill's leftover counter is on route /__drill:",
+    "A drill's leftover counter is on route /__drill (the real rate ignores it):",
     "  select bucket, kind, reports from public.client_error_events where route = '/__drill';",
     "If a drill was interrupted, `bun run drill:deploy-alert` sweeps its rows before anything else.",
   ].join("\n"),

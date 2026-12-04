@@ -24,6 +24,11 @@
  *
  * The view reports a client-error jump only once its window has been visible for ten
  * minutes, so the same grace applies there without duplicating the rate rule in JavaScript.
+ *
+ * The third rule is for the drill: an interrupted run leaves its probe, its alerts and its
+ * client-error counter (`/__drill` in `client_error_events`) behind, and that counter is read
+ * by `client-error-alert` itself, so it can trip the real rate all by itself. Any leftover
+ * is red until the next `bun run drill:deploy-alert` sweeps it.
  */
 
 /** Four missed slots of a five-minute job. One slow or dropped run is absorbed. */
@@ -152,11 +157,16 @@ export function evaluateAlertPipelineHealth(row = {}, { now = Date.now() } = {})
     }
   }
 
+  // The counter is the drill's own report in `client_error_events`, and `client-error-alert`
+  // reads that table: a leftover one can push the real rate over the threshold on its own.
   const leftovers =
-    count(row["drill_probes"]) + count(row["drill_alerts"]) + count(row["drill_client_alerts"]);
+    count(row["drill_probes"]) +
+    count(row["drill_alerts"]) +
+    count(row["drill_client_alerts"]) +
+    count(row["drill_events"]);
   if (leftovers > 0) {
     problems.push(
-      `An interrupted drill left ${count(row["drill_probes"])} probe(s), ${count(row["drill_alerts"])} deploy alert(s) and ${count(row["drill_client_alerts"])} client-error alert(s) behind; the next \`bun run drill:deploy-alert\` removes them, and until then a synthetic verdict is in the real history.`,
+      `An interrupted drill left ${count(row["drill_probes"])} probe(s), ${count(row["drill_alerts"])} deploy alert(s), ${count(row["drill_client_alerts"])} client-error alert(s) and ${count(row["drill_events"])} client-error counter(s) behind; the next \`bun run drill:deploy-alert\` removes them, and until then a synthetic verdict is in the real history and a synthetic counter is in the real rate.`,
     );
   }
 

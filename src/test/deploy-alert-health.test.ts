@@ -31,6 +31,7 @@ const healthy = {
   drill_probes: 0,
   drill_alerts: 0,
   drill_client_alerts: 0,
+  drill_events: 0,
 };
 
 describe("alert pipeline health", () => {
@@ -177,11 +178,24 @@ describe("alert pipeline health", () => {
 
   it("fails when an interrupted drill left rows behind", () => {
     const verdict = evaluateAlertPipelineHealth(
-      { ...healthy, drill_probes: 1, drill_alerts: 1, drill_client_alerts: 1 },
+      {
+        ...healthy,
+        drill_probes: 1,
+        drill_alerts: 1,
+        drill_client_alerts: 1,
+        drill_events: 1,
+      },
       { now },
     );
     expect(verdict.ok).toBe(false);
     expect(verdict.problems.join(" ")).toContain("interrupted drill");
+  });
+
+  it("fails when an interrupted drill left only its counter behind", () => {
+    const verdict = evaluateAlertPipelineHealth({ ...healthy, drill_events: 2 }, { now });
+    expect(verdict.ok).toBe(false);
+    expect(verdict.problems.join(" ")).toContain("2 client-error counter(s)");
+    expect(verdict.problems.join(" ")).toContain("synthetic counter is in the real rate");
   });
 
   it("reads a view that has no row as nothing having run", () => {

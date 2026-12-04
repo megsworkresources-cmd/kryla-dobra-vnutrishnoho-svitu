@@ -3,7 +3,8 @@
  * Goes red when the jobs that deliver an alert stop delivering: when `deploy-health-alert` or
  * `client-error-alert` stops firing, when a bad production verdict has no alert row behind it,
  * when a client-error jump has not been sent, or when an interrupted drill left rows in the
- * real history.
+ * real history — its probe, its alerts, or the client-error counter `client_error_alert`
+ * reads to decide a jump.
  *
  *   node scripts/deploy-alert-health.mjs
  *
@@ -53,6 +54,8 @@ console.error(
     "Then what was actually attempted:",
     "  select attempted_at, kind, status, http_status, detail from public.deploy_health_alerts order by attempted_at desc limit 5;",
     "  select attempted_at, status, http_status, detail from public.client_error_alerts order by attempted_at desc limit 5;",
+    "A drill's leftover counter is on route /__drill:",
+    "  select bucket, kind, reports from public.client_error_events where route = '/__drill';",
     "If a drill was interrupted, `bun run drill:deploy-alert` sweeps its rows before anything else.",
   ].join("\n"),
 );

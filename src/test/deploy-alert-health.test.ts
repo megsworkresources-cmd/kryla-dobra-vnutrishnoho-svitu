@@ -195,7 +195,7 @@ describe("alert pipeline health", () => {
     const verdict = evaluateAlertPipelineHealth({ ...healthy, drill_events: 2 }, { now });
     expect(verdict.ok).toBe(false);
     expect(verdict.problems.join(" ")).toContain("2 client-error counter(s)");
-    expect(verdict.problems.join(" ")).toContain("synthetic counter is in the real rate");
+    expect(verdict.problems.join(" ")).toContain("real rate leaves the counters out");
   });
 
   it("reads a view that has no row as nothing having run", () => {

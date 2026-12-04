@@ -317,7 +317,12 @@
       "volatility": "VOLATILE",
       "config": ["search_path=public"],
       "grants": { "anon": [], "authenticated": [] },
-      "bodyMustInclude": ["interval '15 minutes'", "interval '75 minutes'", "reports"]
+      "bodyMustInclude": [
+        "interval '15 minutes'",
+        "interval '75 minutes'",
+        "reports",
+        "current_setting('tykhe.drill', true)"
+      ]
     },
     "public.alert_client_errors()": {
       "returns": "text",

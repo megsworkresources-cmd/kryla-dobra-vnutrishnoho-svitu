@@ -658,7 +658,12 @@ try {
       // Same one-transaction shape as the deploy leg: the synthetic counter and the call that
       // reads it commit together, so `client-error-alert` cannot see the spike on its own and
       // post a second, unexplained message.
+      //
+      // `tykhe.drill` is transaction-local, so `client_error_alert_kind()` counts the rows on
+      // `/__drill` for this call only: a leftover counter can never make a real cors run see
+      // a jump, and this run still proves the real path end to end.
       const client = await sql.begin(async (tx) => {
+        await tx`select set_config('tykhe.drill', 'on', true)`;
         const [synthetic] = await tx`
           insert into public.client_error_events as e (bucket, kind, route, reports)
           values (

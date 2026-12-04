@@ -11,18 +11,21 @@
  *
  * What it does, in the order each pipeline does it:
  *
- *   1. inserts one synthetic settled probe with status `behind`, a main merge an hour old and
+ *   1. posts one real client-error report to `/client-errors` on production, exactly as the
+ *      page does, and requires the counter in `client_error_events` to show for it — the
+ *      route answers 204 even when the write failed, so a status code alone proves nothing;
+ *   2. inserts one synthetic settled probe with status `behind`, a main merge an hour old and
  *      two made-up commits — the same row shape `deploy-health-probe-settle` writes;
- *   2. calls `public.alert_deploy_health()` itself, the function pg_cron job
+ *   3. calls `public.alert_deploy_health()` itself, the function pg_cron job
  *      `deploy-health-alert` runs, so the real verdict, cooldown, channel detection, message
  *      body and pg_net POST are all exercised;
- *   3. inserts one synthetic client-error counter big enough for `client_error_alert_kind()`
+ *   4. inserts one synthetic client-error counter big enough for `client_error_alert_kind()`
  *      to call it a jump, and calls `public.alert_client_errors()` — the function job
  *      `client-error-alert` runs — because that path has its own cooldown and its own
  *      message, and posts to the same URL in a different body shape;
- *   4. waits for pg_net's answer to each and fails unless the webhook accepted both (2xx: 200
+ *   5. waits for pg_net's answer to each and fails unless the webhook accepted both (2xx: 200
  *      on Slack, ntfy and Google Chat, 204 on Discord);
- *   5. removes both alerts, the probe, the synthetic counter and the pg_net responses in a
+ *   6. removes both alerts, the probe, the synthetic counters and the pg_net responses in a
  *      single statement, so no cron job can see the drill rows without the drill alert or
  *      report a recovery the drill caused.
  *
@@ -78,6 +81,14 @@ const CLIENT_KIND = "chunk";
 const CLIENT_ROUTE = "/__drill";
 /** The same prefix, since the client-error function marks a drill the same way. */
 const CLIENT_ALERT_MARKER = "[drill]%";
+/**
+ * Where the page reports a crash, and the report the intake step posts. The handler answers
+ * 204 whether or not `record_client_error` wrote anything (a beacon must never make the page
+ * wait), so the drill checks the counter instead of trusting the status. The route is the
+ * same `/__drill` the client-error leg counts on, so one cleanup removes both.
+ */
+const BEACON_PATH = "/client-errors";
+
 /** The grace `deploy_health_alert_kind()` gives a merge before `behind` is an outage. */
 const BEHIND_GRACE_MINUTES = 45;
 const SITE = "https://kryla-dobra-vnutrishnoho-svitu.vercel.app";
@@ -114,7 +125,8 @@ if (values.help) {
       "  --url      connection string; otherwise read from the environment",
       "  --timeout  how long to wait for each webhook answer, in seconds (default 60)",
       "",
-      "Sends one synthetic `behind` verdict through public.alert_deploy_health() and one",
+      "Posts one real report to /client-errors and requires its counter, then sends one",
+      "synthetic `behind` verdict through public.alert_deploy_health() and one",
       "synthetic client-error jump through public.alert_client_errors(), fails unless the",
       "webhook answers 2xx to both, then deletes the alerts, the probe, the synthetic counter",
       "and the pg_net responses in one statement. Both messages start with `[drill] `, so a",
@@ -195,6 +207,8 @@ const redact = (text) => String(text).split(databaseUrl).join("<database url>");
 const SIGNAL_EXIT = { SIGINT: 130, SIGTERM: 143 };
 let interruptedBy = null;
 let wakeFromWait = null;
+/** Aborts an in-flight beacon POST, so an interrupt cannot leave a report landing later. */
+let abortBeacon = null;
 
 class InterruptedError extends Error {
   constructor(signal) {
@@ -226,8 +240,11 @@ function onSignal(signal) {
     process.exit(SIGNAL_EXIT[signal] ?? 1);
   }
   interruptedBy = signal;
-  console.log(`! ${signal}: stopping the drill and removing its probe, alerts and pg_net rows…`);
+  console.log(
+    `! ${signal}: stopping the drill and removing its counter, probe, alerts and pg_net rows…`,
+  );
   wakeFromWait?.();
+  abortBeacon?.();
 }
 
 for (const signal of Object.keys(SIGNAL_EXIT)) process.on(signal, onSignal);
@@ -235,6 +252,68 @@ for (const signal of Object.keys(SIGNAL_EXIT)) process.on(signal, onSignal);
 /** Leave for the cleanup in `finally` as soon as a signal has been seen. */
 function stopped() {
   if (interruptedBy) throw new InterruptedError(interruptedBy);
+}
+
+/**
+ * Prove the ingestion half: one report through the real `/client-errors` handler, then the
+ * counter it wrote. A 204 is not evidence — the handler returns it even when the write
+ * failed, because a beacon must never make the page wait — so the row is the assertion.
+ */
+async function proveBeaconIntake() {
+  stopped();
+  const controller = new AbortController();
+  abortBeacon = () => controller.abort();
+  // Set before the request: the report may land even if the drill is interrupted here.
+  beaconAttempted = true;
+
+  let response;
+  try {
+    response = await fetch(`${SITE}${BEACON_PATH}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ kind: CLIENT_KIND, route: CLIENT_ROUTE }),
+      signal: controller.signal,
+    });
+  } catch (error) {
+    // An interrupt aborts the request; anything else is a real failure to report.
+    stopped();
+    throw error;
+  } finally {
+    abortBeacon = null;
+  }
+  await response.body?.cancel().catch(() => {});
+  stopped();
+
+  if (!response.ok) {
+    console.error(
+      `✗ ${BEACON_PATH} answered ${response.status} to a report it normally accepts; the ingestion half of the beacon is broken.`,
+    );
+    process.exitCode = 1;
+    return false;
+  }
+
+  const [row] = await sql`
+    select coalesce(sum(reports), 0)::int as reports
+    from public.client_error_events
+    where route = ${CLIENT_ROUTE}
+      and bucket >= date_trunc('minute', now()) - interval '1 minute'
+  `;
+  const reports = Number(row?.reports ?? 0);
+  if (reports < 1) {
+    console.error(
+      [
+        `✗ ${BEACON_PATH} answered ${response.status} but no counter for ${CLIENT_ROUTE} was written, so the report never reached record_client_error.`,
+        "  The function refuses a new counter once four were opened in the same minute; rerun a minute later, and if it repeats check the deployment log for [client-errors].",
+      ].join("\n"),
+    );
+    process.exitCode = 1;
+    return false;
+  }
+
+  console.log(
+    `✓ ${BEACON_PATH} accepted one report (HTTP ${response.status}) and it reached client_error_events: ${reports} on ${CLIENT_ROUTE}`,
+  );
+  return true;
 }
 
 /** Delete any drill rows, including ones an interrupted earlier run left behind. */
@@ -401,6 +480,9 @@ let alertId = null;
 let clientAlertId = null;
 let delivered = false;
 let clientDelivered = false;
+let intakeDelivered = false;
+/** Set before the beacon POST, so an interrupt after it still triggers the cleanup. */
+let beaconAttempted = false;
 /** Set before a drill transaction, so an interrupt inside it still triggers cleanup. */
 let drillAttempted = false;
 let clientDrillAttempted = false;
@@ -438,6 +520,11 @@ try {
       (select status from public.deploy_health_probes
         where settled_at is not null order by fired_at desc limit 1) as real_status
   `;
+  stopped();
+
+  // Whether a page's report is ever ingested decides whether the client-error path can fire
+  // at all, so it is proven even when no webhook is configured.
+  intakeDelivered = await proveBeaconIntake();
   stopped();
 
   if (!state?.has_webhook) {
@@ -675,6 +762,7 @@ try {
     // Nothing was created when the drill stopped before its transaction, so there is
     // nothing to remove and no second connection error to report.
     if (
+      beaconAttempted ||
       drillAttempted ||
       clientDrillAttempted ||
       probeId !== null ||
@@ -703,20 +791,22 @@ if (interruptedBy) {
       ? `✗ drill interrupted by ${interruptedBy} before it created any drill row, so the ` +
           "alert jobs have nothing of the drill's to report."
       : cleanupOk
-        ? `✗ drill interrupted by ${interruptedBy} before it proved delivery. Its probe, alerts ` +
-          "and pg_net rows are deleted, so the alert jobs will not report the drill."
+        ? `✗ drill interrupted by ${interruptedBy} before it proved delivery. Its counter, probe, ` +
+          "alerts and pg_net rows are deleted, so neither the alert jobs nor the client-error " +
+          "rate will report the drill."
         : `✗ drill interrupted by ${interruptedBy} and the cleanup above did not finish: remove ` +
           `its rows by hand before the next alert job runs (drill rows are marked \`${DRILL_PREFIX.trim()}\`).`,
   );
 } else if (process.exitCode === 1) {
   console.error(
-    "The drill did not prove every path. The paths themselves are unchanged: probe -> " +
-      "deploy-health-alert -> alert_deploy_health() -> pg_net, and client errors -> " +
-      "client-error-alert -> alert_client_errors() -> pg_net, both to deploy_alert_webhook_url.",
+    "The drill did not prove every path. The paths themselves are unchanged: page -> " +
+      "/client-errors -> record_client_error, probe -> deploy-health-alert -> " +
+      "alert_deploy_health() -> pg_net, and client errors -> client-error-alert -> " +
+      "alert_client_errors() -> pg_net, the last two to deploy_alert_webhook_url.",
   );
-} else if (delivered && clientDelivered) {
+} else if (intakeDelivered && delivered && clientDelivered) {
   console.log(
-    "✓ drill complete: a behind verdict and a client-error jump both reach the webhook, and " +
-      "the rows are gone.",
+    "✓ drill complete: a client-error report is ingested, a behind verdict and a " +
+      "client-error jump both reach the webhook, and the rows are gone.",
   );
 }

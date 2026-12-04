@@ -32,6 +32,7 @@ const healthy = {
   drill_alerts: 0,
   drill_client_alerts: 0,
   drill_events: 0,
+  watch_last_attempted_at: minutesAgo(4),
 };
 
 describe("alert pipeline health", () => {
@@ -196,6 +197,25 @@ describe("alert pipeline health", () => {
     expect(verdict.ok).toBe(false);
     expect(verdict.problems.join(" ")).toContain("2 client-error counter(s)");
     expect(verdict.problems.join(" ")).toContain("real rate leaves the counters out");
+  });
+
+  it("fails when the alert-job watcher has never run", () => {
+    const verdict = evaluateAlertPipelineHealth(
+      { ...healthy, watch_last_attempted_at: null },
+      { now },
+    );
+    expect(verdict.ok).toBe(false);
+    expect(verdict.problems.join(" ")).toContain("watcher has never run");
+  });
+
+  it("fails when the alert-job watcher stopped", () => {
+    const verdict = evaluateAlertPipelineHealth(
+      { ...healthy, watch_last_attempted_at: minutesAgo(JOB_SILENCE_MINUTES + 30) },
+      { now },
+    );
+    expect(verdict.ok).toBe(false);
+    expect(verdict.problems.join(" ")).toContain("watcher last ran");
+    expect(verdict.problems.join(" ")).toContain("only be seen at the next push");
   });
 
   it("reads a view that has no row as nothing having run", () => {

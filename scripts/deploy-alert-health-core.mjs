@@ -25,6 +25,11 @@
  * The view reports a client-error jump only once its window has been visible for ten
  * minutes, so the same grace applies there without duplicating the rate rule in JavaScript.
  *
+ * The fourth rule is for this check's own blind spot: it only runs on a push, and GitHub's
+ * `schedule` runs 12–15 h late. So the dead-job half now also runs in the database —
+ * `alert_alert_jobs()` (`20261204150000`) rides in the probe job every quarter-hour — and
+ * its heartbeat is what this check reads to know that watcher itself still runs.
+ *
  * The third rule is for the drill: an interrupted run leaves its probe, its alerts and its
  * client-error counter (`/__drill` in `client_error_events`) behind. The counter is left out
  * of the real rate by `client_error_alert_kind()` (`20261204140000`) unless the caller set
@@ -169,6 +174,23 @@ export function evaluateAlertPipelineHealth(row = {}, { now = Date.now() } = {})
     problems.push(
       `An interrupted drill left ${count(row["drill_probes"])} probe(s), ${count(row["drill_alerts"])} deploy alert(s), ${count(row["drill_client_alerts"])} client-error alert(s) and ${count(row["drill_events"])} client-error counter(s) behind; the next \`bun run drill:deploy-alert\` removes them, and until then a synthetic verdict is in the real history (the real rate leaves the counters out).`,
     );
+  }
+
+  // The watcher lives in the probe job, which runs every quarter-hour under pg_cron; its
+  // heartbeat is the only thing that says the watcher itself still runs. GitHub's schedule
+  // runs 12–15 h late, so this check is the one that can notice the watcher stopped.
+  const watchAt = parse(row["watch_last_attempted_at"]);
+  if (watchAt === null) {
+    problems.push(
+      "The alert-job watcher has never run, so nothing is watching the alert jobs between pushes.",
+    );
+  } else {
+    const age = minutesSince(watchAt, now);
+    if (age > JOB_SILENCE_MINUTES) {
+      problems.push(
+        `The alert-job watcher last ran ${hours(age)} ago; the probe job that carries it is not running, so a stopped alert job would only be seen at the next push.`,
+      );
+    }
   }
 
   if (problems.length > 0) return { ok: false, problems, line: "" };

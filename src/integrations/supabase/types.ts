@@ -268,6 +268,36 @@ export type Database = {
         }
         Relationships: []
       }
+      deploy_alert_canaries: {
+        Row: {
+          attempted_at: string
+          detail: string | null
+          http_status: number | null
+          id: number
+          kind: string
+          request_id: number | null
+          status: string
+        }
+        Insert: {
+          attempted_at?: string
+          detail?: string | null
+          http_status?: number | null
+          id?: never
+          kind: string
+          request_id?: number | null
+          status: string
+        }
+        Update: {
+          attempted_at?: string
+          detail?: string | null
+          http_status?: number | null
+          id?: never
+          kind?: string
+          request_id?: number | null
+          status?: string
+        }
+        Relationships: []
+      }
       deploy_health_alerts: {
         Row: {
           attempted_at: string
@@ -303,6 +333,12 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      alert_alert_jobs: { Args: never; Returns: string }
+      alert_job_stalled: {
+        Args: { p_jobname: string; p_silence?: string }
+        Returns: string
+      }
+      alert_webhook_canary: { Args: never; Returns: string }
       alert_client_errors: { Args: never; Returns: string }
       alert_deploy_health: { Args: never; Returns: string }
       alert_pipeline_state: { Args: never; Returns: Json }

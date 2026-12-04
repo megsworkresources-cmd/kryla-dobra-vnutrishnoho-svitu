@@ -57,6 +57,24 @@
       "grants": { "anon": [], "authenticated": [] },
       "policies": {}
     },
+    "public.deploy_alert_canaries": {
+      "rls": true,
+      "columns": {
+        "id": { "type": "bigint", "nullable": false, "default": null },
+        "attempted_at": {
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        "kind": { "type": "text", "nullable": false, "default": null },
+        "status": { "type": "text", "nullable": false, "default": null },
+        "http_status": { "type": "integer", "nullable": true, "default": null },
+        "detail": { "type": "text", "nullable": true, "default": null },
+        "request_id": { "type": "bigint", "nullable": true, "default": null }
+      },
+      "grants": { "anon": [], "authenticated": [] },
+      "policies": {}
+    },
     "public.deploy_health_probes": {
       "rls": true,
       "columns": {
@@ -322,6 +340,51 @@
         "interval '75 minutes'",
         "reports",
         "current_setting('tykhe.drill', true)"
+      ]
+    },
+    "public.alert_job_stalled(text,null)": {
+      "returns": "text",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "config": ["search_path=public"],
+      "grants": { "anon": [], "authenticated": [] },
+      "bodyMustInclude": [
+        "cron.job",
+        "cron.job_run_details",
+        "interval '10 minutes'",
+        "has never run"
+      ]
+    },
+    "public.alert_alert_jobs()": {
+      "returns": "text",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "config": ["search_path=public, net, vault"],
+      "grants": { "anon": [], "authenticated": [] },
+      "bodyMustInclude": [
+        "vault.decrypted_secrets",
+        "deploy_alert_webhook_url",
+        "net.http_post",
+        "deploy_alert_body",
+        "no_channel",
+        "net._http_response",
+        "interval '20 minutes'",
+        "[alert-jobs]"
+      ]
+    },
+    "public.alert_webhook_canary()": {
+      "returns": "text",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "config": ["search_path=public, net, vault"],
+      "grants": { "anon": [], "authenticated": [] },
+      "bodyMustInclude": [
+        "vault.decrypted_secrets",
+        "deploy_alert_webhook_url",
+        "net.http_post",
+        "deploy_alert_body",
+        "no_channel",
+        "[canary]"
       ]
     },
     "public.alert_client_errors()": {

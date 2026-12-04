@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { handleClientErrorPost, readClientErrorReport } from "@/lib/client-errors.server";
+import { SITE_URL } from "@/content/site-url";
 
-const SITE = "https://kryla-dobra-vnutrishnoho-svitu.vercel.app";
+const SITE = SITE_URL;
 
 function beacon(body: string, headers: Record<string, string> = {}) {
   return new Request(`${SITE}/client-errors`, {

@@ -52,6 +52,7 @@
  */
 import { parseArgs } from "node:util";
 import postgres from "postgres";
+import { siteUrl } from "./site-url.mjs";
 
 for (const file of [".env.local", ".env"]) {
   try {
@@ -91,7 +92,8 @@ const BEACON_PATH = "/client-errors";
 
 /** The grace `deploy_health_alert_kind()` gives a merge before `behind` is an outage. */
 const BEHIND_GRACE_MINUTES = 45;
-const SITE = "https://kryla-dobra-vnutrishnoho-svitu.vercel.app";
+// The canonical origin, from scripts/site-url.mjs, so the drill posts where the probe looks.
+const SITE = siteUrl();
 
 /**
  * The cooldown both `alert_deploy_health()` and `alert_client_errors()` apply: a failed send

@@ -25,6 +25,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { siteUrl } from "./site-url.mjs";
 
 // Local values live in .env.local (untracked); .env is kept for older checkouts.
 for (const file of [".env.local", ".env"]) {
@@ -35,7 +36,9 @@ for (const file of [".env.local", ".env"]) {
   }
 }
 
-const DEFAULT_BASE = "https://kryla-dobra-vnutrishnoho-svitu.vercel.app";
+// The canonical origin, from the one place the deploy scripts keep it (scripts/site-url.mjs),
+// read after the env files above so SITE_URL there can move it.
+const DEFAULT_BASE = siteUrl();
 const VIDEO_RECORDS = path.resolve("src/assets/video");
 const POLICY_SOURCE = path.resolve("src/routes/privacy.tsx");
 

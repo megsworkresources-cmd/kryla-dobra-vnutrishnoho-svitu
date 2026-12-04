@@ -31,6 +31,12 @@ jobs:
           node-version: 22.x
           # This check installs no packages; skip npm cache autodetection.
           package-manager-cache: false
+      - name: Resolve the canonical origin
+        id: site
+        # The address lives in scripts/site-url.mjs for every deploy script and workflow,
+        # so a custom domain is one file rather than a search-and-replace here.
+        run: |
+          echo "url=$(node -e 'import("./scripts/site-url.mjs").then((m) => console.log(m.siteUrl()))')" >> "$GITHUB_OUTPUT"
       - name: Wait for this commit to go live
         # Any trigger can land in the gap between a merge and its Vercel build, so
         # every event waits until the marker names this commit before verifying. On a
@@ -38,7 +44,7 @@ jobs:
         # the check failing on a build that was still in flight.
         run: |
           for attempt in $(seq 1 60); do
-            live=$(curl -fsS "https://kryla-dobra-vnutrishnoho-svitu.vercel.app/version.json?deploy-check=$attempt" 2>/dev/null \
+            live=$(curl -fsS "${{ steps.site.outputs.url }}/version.json?deploy-check=$attempt" 2>/dev/null \
               | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).commit||"")}catch{console.log("")}})')
             if [ "$live" = "${{ github.sha }}" ]; then
               echo "Live commit: $live"
@@ -103,7 +109,7 @@ jobs:
             - Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
             - Trigger: ${{ github.event_name }}
             - Commit: ${{ github.sha }}
-            - Site: https://kryla-dobra-vnutrishnoho-svitu.vercel.app
+            - Site: ${{ steps.site.outputs.url }}
 
             Inspect the failed step in the run log. This issue is reused for consecutive failures; close it once the check is green.
         run: |

@@ -349,6 +349,7 @@ export type Database = {
       }
       deploy_health_alert_kind: { Args: never; Returns: string[] }
       dispatch_report_watch: { Args: never; Returns: string }
+      deploy_site_url: { Args: never; Returns: string }
       fire_deploy_health_probe: { Args: never; Returns: number }
       settle_deploy_health_probes: { Args: never; Returns: number }
       record_client_error: {

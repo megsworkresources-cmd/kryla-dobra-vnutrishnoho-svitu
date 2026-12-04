@@ -285,6 +285,13 @@
         "status = 'no_token'"
       ]
     },
+    "public.deploy_site_url()": {
+      "returns": "text",
+      "security": "INVOKER",
+      "volatility": "IMMUTABLE",
+      "config": [],
+      "grants": { "anon": [], "authenticated": [] }
+    },
     "public.fire_deploy_health_probe()": {
       "returns": "bigint",
       "security": "DEFINER",

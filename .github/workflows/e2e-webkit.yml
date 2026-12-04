@@ -24,11 +24,17 @@ jobs:
 
     env:
       CI: "true"
-      E2E_BASE_URL: ${{ vars.E2E_BASE_URL || 'https://kryla-dobra-vnutrishnoho-svitu.vercel.app' }}
+      # A repository variable wins; otherwise the step below asks scripts/site-url.mjs.
+      E2E_BASE_URL: ${{ vars.E2E_BASE_URL }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Resolve the site to test
+        # The address lives in scripts/site-url.mjs, so a custom domain is not repeated here.
+        run: |
+          url="${E2E_BASE_URL:-$(node -e 'import("./scripts/site-url.mjs").then((m) => console.log(m.siteUrl()))')}"
+          echo "E2E_BASE_URL=$url" >> "$GITHUB_ENV"
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:

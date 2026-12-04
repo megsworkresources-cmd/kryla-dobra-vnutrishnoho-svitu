@@ -825,3 +825,84 @@ textarea:focus-visible {
     max-height: calc(100dvh - 18rem);
   }
 }
+
+/*
+ * The hero painting is portrait, so a window wider than it is tall cannot show it
+ * behind the copy without cropping into her: object-cover zooms the face up and the
+ * description card lands on her chin. Past 1:1 — a desktop, a rotated phone, a short
+ * laptop window — the hero becomes two columns instead: the painting keeps the right
+ * half and the copy sits on paper beside it. Phones and portrait tablets keep the
+ * full-bleed version, which already fits them.
+ *
+ * These rules are unlayered on purpose, like the short-landscape block above: they
+ * outrank the Tailwind sizing and glass utilities on the same elements, so one media
+ * query can restyle the hero at every one of those widths.
+ */
+@media (min-aspect-ratio: 1 / 1) {
+  /* A tall composition is a portrait-phone idea: here the copy fits the window, so a
+     rotated phone shows it without scrolling past the painting. */
+  .hero-home {
+    min-height: 100svh;
+  }
+  .hero-art {
+    left: 50%;
+  }
+  .hero-art img {
+    object-position: center 35%;
+  }
+  /* No text sits over the painting, so neither lightening veil is needed. */
+  .hero-veil {
+    display: none;
+  }
+  .hero-seam {
+    display: block;
+  }
+  .hero-copy {
+    width: 50%;
+  }
+  .hero-copy-top,
+  .hero-copy-bottom {
+    padding-left: 2rem;
+    padding-right: 2rem;
+    text-align: left;
+  }
+  /* Clear of the language toggle that floats over the top-right corner, and of the
+     window edge when the copy cannot be centred in a very short window. */
+  .hero-copy-top {
+    padding-top: 2rem;
+  }
+  .hero-copy-bottom {
+    margin-top: 0.5rem;
+    padding-bottom: 0;
+  }
+  /* Sized for the half-width column, not for the window, so the title never wraps
+     on a rotated phone. */
+  .hero-title {
+    font-size: clamp(1.9rem, 4.5vw, 4.25rem);
+  }
+  /* On paper the description is plain text; the glass card existed to hold it over
+     the painting. */
+  .hero-blurb {
+    margin-inline: 0;
+    max-width: 30rem;
+    border-radius: 0;
+    background: none;
+    padding: 0;
+    font-size: 1.0625rem;
+    backdrop-filter: none;
+  }
+  .hero-install {
+    margin-inline: 0;
+  }
+}
+
+/* Only a window with room to spare centres the copy; a landscape phone keeps it at the
+   top, where it is visible without scrolling past the painting. */
+@media (min-aspect-ratio: 1 / 1) and (min-height: 34rem) {
+  .hero-copy {
+    justify-content: center;
+  }
+  .hero-copy-top {
+    padding-top: 0;
+  }
+}

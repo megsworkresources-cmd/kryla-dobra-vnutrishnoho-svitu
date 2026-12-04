@@ -16,7 +16,11 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { chunkRecoveryScript, reportClientError } from "../lib/client-error-beacon";
+import {
+  CLIENT_ERROR_BEACON_PATH,
+  chunkRecoveryScript,
+  reportClientError,
+} from "../lib/client-error-beacon";
 import {
   ambientFor,
   playAmbient,
@@ -129,8 +133,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
     ],
     // Reload once when the browser can't load app files a newer publish replaced, and —
-    // in a real build — report it: a chunk that fails means this app never booted.
-    scripts: [{ children: chunkRecoveryScript({ report: import.meta.env.PROD }) }],
+    // in a real build — report it: a chunk that fails means this app never booted. The
+    // endpoint is an attribute on this element (every key but `children` becomes one), so
+    // the script itself carries no data, and dev leaves the attribute off.
+    scripts: [
+      {
+        ...(import.meta.env.PROD ? { "data-beacon": CLIENT_ERROR_BEACON_PATH } : {}),
+        children: chunkRecoveryScript(),
+      },
+    ],
   }),
   shellComponent: RootShell,
   component: RootComponent,

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  CLIENT_ERROR_BEACON_PATH,
   chunkRecoveryScript,
   clientErrorRoute,
   createClientErrorReporter,
@@ -56,27 +57,36 @@ describe("the runtime beacon", () => {
 });
 
 describe("the inline chunk script", () => {
-  it("reports a chunk failure before reloading, from the page that never mounted", () => {
+  /** Run the script as the browser does: as the inline script that is currently running. */
+  function runInline(beacon?: string) {
+    const el = document.createElement("script");
+    if (beacon) el.setAttribute("data-beacon", beacon);
+    Object.defineProperty(document, "currentScript", { value: el, configurable: true });
+    new Function(chunkRecoveryScript())();
+  }
+
+  it("sends only when the document hands it an endpoint, and never builds it in", () => {
     const send = vi.fn();
     Object.defineProperty(navigator, "sendBeacon", { value: send, configurable: true });
     // The reload guard: the script must not reload the page it is testing.
     sessionStorage.setItem("tm-chunk-reload", String(Date.now()));
     window.history.replaceState({}, "", "/world");
 
-    new Function(chunkRecoveryScript({ report: true }))();
+    // Dev: the element carries no attribute, so a broken chunk only reloads.
+    runInline();
+    window.dispatchEvent(new Event("vite:preloadError"));
+    expect(send).not.toHaveBeenCalled();
+
+    runInline(CLIENT_ERROR_BEACON_PATH);
     window.dispatchEvent(new Event("vite:preloadError"));
 
+    expect(send).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledWith(
-      "/client-errors",
+      CLIENT_ERROR_BEACON_PATH,
       JSON.stringify({ kind: "chunk", route: "/world" }),
     );
-  });
-
-  it("keeps the reload but sends nothing from a dev server", () => {
-    const script = chunkRecoveryScript({ report: false });
-
-    expect(script).not.toContain("/client-errors");
-    expect(script).toContain("location.reload");
-    expect(script).toContain("vite:preloadError");
+    expect(chunkRecoveryScript()).not.toContain(CLIENT_ERROR_BEACON_PATH);
+    expect(chunkRecoveryScript()).toContain("location.reload");
+    expect(chunkRecoveryScript()).toContain("vite:preloadError");
   });
 });

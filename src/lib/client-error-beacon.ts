@@ -129,9 +129,10 @@ export const reportClientError = createClientErrorReporter({
  * then reloads once — a new deploy replaces the chunk the old document is asking for —
  * and a reload within ten seconds is ignored so a broken deploy cannot loop.
  *
- * `report` is false in dev, where a stale chunk is HMR rather than an incident.
+ * The function returns one fixed string and builds no code: the endpoint is read from the
+ * `data-beacon` attribute on the element that runs it, which `__root.tsx` omits in dev,
+ * where a stale chunk is HMR rather than an incident.
  */
-export function chunkRecoveryScript({ report }: { report: boolean }): string {
-  const beacon = JSON.stringify(report ? CLIENT_ERROR_BEACON_PATH : "");
-  return `(function(){var p=${beacon};var k='tm-chunk-reload';var n=0;function route(){try{var s=location.pathname.split('/')[1]||'';return /^[a-z][a-z0-9-]{0,30}$/.test(s)?'/'+s:'/'}catch(e){return '/'}}function chunk(){try{if(!p||n>2||!navigator.sendBeacon)return;n++;navigator.sendBeacon(p,JSON.stringify({kind:'chunk',route:route()}))}catch(e){}}function r(){try{var t=+sessionStorage.getItem(k)||0;if(Date.now()-t<10000)return;sessionStorage.setItem(k,String(Date.now()))}catch(e){}try{location.reload()}catch(e){}}window.addEventListener('vite:preloadError',function(e){e.preventDefault();chunk();r()});window.addEventListener('unhandledrejection',function(e){var m=String(e.reason&&e.reason.message||e.reason||'');if(/Importing a module script failed|Failed to fetch dynamically imported module|error loading dynamically imported module/i.test(m)){chunk();r()}});window.addEventListener('error',function(e){var t=e.target;if(t&&t.tagName==='SCRIPT'&&t.type==='module'){chunk();r()}},true)})();`;
+export function chunkRecoveryScript(): string {
+  return `(function(){var e=document.currentScript;var p=e?e.getAttribute('data-beacon')||'':'';var k='tm-chunk-reload';var n=0;function route(){try{var s=location.pathname.split('/')[1]||'';return /^[a-z][a-z0-9-]{0,30}$/.test(s)?'/'+s:'/'}catch(e){return '/'}}function chunk(){try{if(!p||n>2||!navigator.sendBeacon)return;n++;navigator.sendBeacon(p,JSON.stringify({kind:'chunk',route:route()}))}catch(e){}}function r(){try{var t=+sessionStorage.getItem(k)||0;if(Date.now()-t<10000)return;sessionStorage.setItem(k,String(Date.now()))}catch(e){}try{location.reload()}catch(e){}}window.addEventListener('vite:preloadError',function(e){e.preventDefault();chunk();r()});window.addEventListener('unhandledrejection',function(e){var m=String(e.reason&&e.reason.message||e.reason||'');if(/Importing a module script failed|Failed to fetch dynamically imported module|error loading dynamically imported module/i.test(m)){chunk();r()}});window.addEventListener('error',function(e){var t=e.target;if(t&&t.tagName==='SCRIPT'&&t.type==='module'){chunk();r()}},true)})();`;
 }

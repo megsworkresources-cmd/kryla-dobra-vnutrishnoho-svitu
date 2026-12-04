@@ -6,6 +6,7 @@
  *   bun run drill:deploy-alert
  *   SUPABASE_DB_PASSWORD='...' bun run drill:deploy-alert
  *   node scripts/deploy-alert-drill.mjs --timeout 120
+ *   (Ctrl-C at any point during the wait still removes the rows; see below.)
  *
  * What it does, in the order the pipeline does it:
  *
@@ -23,6 +24,11 @@
  * The drill row is marked `drill:` in its detail, and a later run removes any drill row an
  * interrupted earlier run left behind — a synthetic `behind` probe would otherwise sit at the
  * top of `deploy_health_probes` and be alerted on for real.
+ *
+ * Ctrl-C and SIGTERM are handled rather than left to kill the process: the wait stops at once,
+ * the same single-statement cleanup runs, and only then does the drill exit with 130 or 143.
+ * The leftover sweep above stays for SIGKILL and for a cleanup that could not reach the
+ * database; a second Ctrl-C is the escape hatch for that case and says so.
  *
  * It refuses to run while an earlier real `behind` alert is inside its cooldown: the function
  * would return `recent` and send nothing, so the drill would prove nothing. A real incident
@@ -144,7 +150,56 @@ const sql = postgres(databaseUrl, {
 });
 
 const redact = (text) => String(text).split(databaseUrl).join("<database url>");
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * A drill cut short must not leave its synthetic probe for the alert job, so an interrupt is
+ * turned into a failure of the flow instead of a process kill: the wait wakes immediately, the
+ * cleanup in `finally` runs, and then the drill exits with the signal's conventional code.
+ */
+const SIGNAL_EXIT = { SIGINT: 130, SIGTERM: 143 };
+let interruptedBy = null;
+let wakeFromWait = null;
+
+class InterruptedError extends Error {
+  constructor(signal) {
+    super(`interrupted by ${signal}`);
+    this.name = "InterruptedError";
+  }
+}
+
+const sleep = (ms) =>
+  new Promise((resolve) => {
+    let timer;
+    const done = () => {
+      clearTimeout(timer);
+      if (wakeFromWait === done) wakeFromWait = null;
+      resolve();
+    };
+    timer = setTimeout(done, ms);
+    wakeFromWait = done;
+  });
+
+function onSignal(signal) {
+  if (interruptedBy) {
+    // Cleanup could not finish (usually the database stopped answering); do not keep the
+    // terminal hostage, and name the rows that will be swept by the next run.
+    console.error(
+      `✗ second ${signal}: leaving the drill rows in place — the next run removes them ` +
+        "before it reads the alert history.",
+    );
+    process.exit(SIGNAL_EXIT[signal] ?? 1);
+  }
+  interruptedBy = signal;
+  console.log(`! ${signal}: stopping the drill and removing its probe, alert and pg_net row…`);
+  wakeFromWait?.();
+}
+
+for (const signal of Object.keys(SIGNAL_EXIT)) process.on(signal, onSignal);
+
+/** Leave for the cleanup in `finally` as soon as a signal has been seen. */
+function stopped() {
+  if (interruptedBy) throw new InterruptedError(interruptedBy);
+}
 
 /** Delete any drill rows, including ones an interrupted earlier run left behind. */
 async function removeDrillRows(probeId, alertId) {
@@ -175,6 +230,9 @@ async function removeDrillRows(probeId, alertId) {
 /** Wait for pg_net to record an answer to the drill's request. */
 async function waitForAnswer(alertId, deadline) {
   for (;;) {
+    // Checked here as well as after the call: an interrupt wakes the sleep below, and the
+    // cleanup must not wait for pg_net's answer or the whole timeout to start.
+    stopped();
     const [row] = await sql`
       select
         a.status,
@@ -211,22 +269,30 @@ async function reportCleanup() {
         `delete them by hand: delete from public.deploy_health_probes where detail like 'drill:%';`,
     );
     process.exitCode = 1;
-    return;
+    return false;
   }
   console.log(
     `✓ cleaned up atomically: ${cleaned.probes} probe(s), ${cleaned.alerts} alert(s), ` +
       `${cleaned.responses} pg_net response(s); latest real probe is ${after.latest_status}`,
   );
+  // Nothing is left to protect: let the next Ctrl-C kill the process the ordinary way.
+  for (const signal of Object.keys(SIGNAL_EXIT)) process.off(signal, onSignal);
+  return true;
 }
 
 let probeId = null;
 let alertId = null;
 let delivered = false;
+/** Set before the drill's transaction, so an interrupt inside it still triggers cleanup. */
+let drillAttempted = false;
+let cleanupTried = false;
+let cleanupOk = false;
 
 try {
   // Before reading the alert history: a drill row an interrupted run left behind would
   // otherwise look like a real `behind` alert inside its cooldown and block this run.
   const leftovers = await removeDrillRows(null, null);
+  stopped();
   if (leftovers.probes || leftovers.alerts || leftovers.responses) {
     console.log(
       `! removed an earlier unfinished drill: ${leftovers.probes} probe(s), ` +
@@ -248,6 +314,7 @@ try {
       (select status from public.deploy_health_probes
         where settled_at is not null order by fired_at desc limit 1) as real_status
   `;
+  stopped();
 
   if (!state?.has_webhook) {
     console.error(
@@ -276,6 +343,10 @@ try {
     }
 
     if (process.exitCode !== 1) {
+      // From here on the rows may exist, so every exit path — including an interrupt — must
+      // run the cleanup, even if the transaction never returned their ids.
+      drillAttempted = true;
+      stopped();
       // One transaction: the synthetic probe is invisible to the alert job until the call
       // that reads it has run, so the verdict cannot come from a real probe instead.
       const drill = await sql.begin(async (tx) => {
@@ -304,6 +375,7 @@ try {
 
       probeId = drill.probeId;
       alertId = drill.alert?.id ?? null;
+      stopped();
 
       console.log(`✓ synthetic probe ${probeId}: behind, main's merge is 60 minutes old (${SITE})`);
 
@@ -330,6 +402,7 @@ try {
         );
 
         const answer = await waitForAnswer(alertId, Date.now() + timeoutSeconds * 1000);
+        stopped();
         const code = answer?.code ?? null;
 
         if (answer?.status === "queued" && code !== null) {
@@ -376,13 +449,19 @@ try {
     }
   }
 } catch (error) {
-  console.error(`✗ drill failed: ${redact(error?.message ?? error)}`);
+  // The signal handler has already said what happened; cleanup reports its own outcome.
+  if (!(error instanceof InterruptedError)) {
+    console.error(`✗ drill failed: ${redact(error?.message ?? error)}`);
+  }
   process.exitCode = 1;
 } finally {
   try {
     // Nothing was created when the drill stopped before its transaction, so there is
     // nothing to remove and no second connection error to report.
-    if (probeId !== null || alertId !== null) await reportCleanup();
+    if (drillAttempted || probeId !== null || alertId !== null) {
+      cleanupTried = true;
+      cleanupOk = await reportCleanup();
+    }
   } catch (error) {
     console.error(
       `✗ cleanup failed: ${redact(error?.message ?? error)} — delete the drill rows before the next alert job: ` +
@@ -394,7 +473,20 @@ try {
   }
 }
 
-if (process.exitCode === 1) {
+if (interruptedBy) {
+  // 130 or 143, as a shell expects from a process that stopped on a signal.
+  process.exitCode = SIGNAL_EXIT[interruptedBy] ?? 1;
+  console.error(
+    !cleanupTried
+      ? `✗ drill interrupted by ${interruptedBy} before it created any drill row, so the ` +
+          "alert job has nothing of the drill's to report."
+      : cleanupOk
+        ? `✗ drill interrupted by ${interruptedBy} before it proved delivery. Its probe, alert ` +
+          "and pg_net row are deleted, so the alert job will not report the drill."
+        : `✗ drill interrupted by ${interruptedBy} and the cleanup above did not finish: remove ` +
+          "its rows by hand before the next alert job runs.",
+  );
+} else if (process.exitCode === 1) {
   console.error(
     "The drill did not prove delivery. The alert path itself is unchanged: probe -> " +
       "deploy-health-alert -> alert_deploy_health() -> pg_net -> deploy_alert_webhook_url.",

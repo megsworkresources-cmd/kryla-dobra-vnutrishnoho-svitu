@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { clearSavedGarden } from "@/lib/community-cache";
+import { initialLang } from "@/lib/lang-preference";
 
 /**
  * All child data stays on this device (localStorage). Only the optional "Розкажи, як ти" text is sent once to Lovable AI and never stored.
@@ -279,6 +280,22 @@ function refreshFromStorage() {
   load();
 }
 
+/**
+ * The state the server renders and the client hydrates against: the resting state, with
+ * the language this request asked for. Cached per language so every component on the
+ * page reads one stable object instead of a new one each call.
+ */
+const initialStates = new Map<Lang, AppState>();
+function initialState(): AppState {
+  const lang = initialLang() ?? DEFAULTS.lang;
+  let saved = initialStates.get(lang);
+  if (!saved) {
+    saved = { ...DEFAULTS, lang };
+    initialStates.set(lang, saved);
+  }
+  return saved;
+}
+
 export function useStore<T>(select: (s: AppState) => T): T {
   const value = useSyncExternalStore(
     subscribe,
@@ -286,13 +303,15 @@ export function useStore<T>(select: (s: AppState) => T): T {
       load();
       return select(state);
     },
-    () => select(DEFAULTS),
+    () => select(initialState()),
   );
   // Server markup is rendered before the device store can be read, so the first client
   // paint shows the resting state. Re-read once after mount so saved progress appears
   // immediately instead of a beat later.
   const [, afterMount] = useState(false);
   useEffect(() => {
+    // If the server rendered the language from the cookie but the device store says
+    // otherwise, the store wins once it has been read; keep the cookie in step.
     refreshFromStorage();
     afterMount(true);
   }, []);

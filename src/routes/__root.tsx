@@ -31,6 +31,7 @@ import {
   syncVolume,
 } from "@/lib/audio";
 import { markVisit, useStore } from "../lib/store";
+import { initialLang, rememberLang } from "@/lib/lang-preference";
 import { t, useT } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { authTransition, RECOVERY_KEY } from "@/lib/caregiver-session";
@@ -151,7 +152,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="uk">
+    <html lang={initialLang() ?? "uk"}>
       <head>
         {/*
           The hero heading paints in Philosopher 700, and both subsets load on every
@@ -173,6 +174,19 @@ function RootShell({ children }: { children: ReactNode }) {
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"
+        />
+        {/*
+          The device store is read after hydration, so a child who chose the larger
+          text settings watched the hero rearrange once it loaded. This runs before the
+          first paint and sets the same attribute the root effect sets after mount, so
+          the markup and the stylesheet agree from the start. Values match `textSize`
+          in store.ts; anything else is left to the effect.
+        */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              'try{var s=JSON.parse(localStorage.getItem("tyhe-mistse-v1")||"{}");if(s.textSize==="large"||s.textSize==="xl")document.documentElement.setAttribute("data-text",s.textSize)}catch(e){}',
+          }}
         />
         <HeadContent />
       </head>
@@ -254,6 +268,8 @@ function RootComponent() {
   }, [textSize]);
   useEffect(() => {
     document.documentElement.lang = lang;
+    // Carry the choice to the server so the next page load is already in this language.
+    rememberLang(lang);
   }, [lang]);
   useEffect(syncSpeechVolume, [sound, voice, volume, voiceVolume]);
   useEffect(syncVolume, [sound, volume, musicVolume, effectsVolume]);

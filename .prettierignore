@@ -6,3 +6,16 @@ pnpm-lock.yaml
 package-lock.json
 bun.lock
 routeTree.gen.ts
+
+# Untracked scratch output (screenshots and one-off scripts); never committed.
+artifacts
+# Lovable-managed files are regenerated on sync, so formatting them would be undone by the
+# next regeneration. Mirrors the same entries eslint.config.js already ignores.
+.lovable
+src/integrations/supabase/auth-attacher.ts
+src/integrations/supabase/auth-middleware.ts
+src/integrations/supabase/client.ts
+src/integrations/supabase/previewAuthStorage.ts
+src/integrations/supabase/types.ts
+# Asset metadata is written by the asset pipeline, not by hand.
+*.asset.json

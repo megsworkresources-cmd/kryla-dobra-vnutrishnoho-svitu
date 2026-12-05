@@ -910,6 +910,33 @@ textarea:focus-visible {
   }
 }
 
+/*
+ * A window this short cannot hold the title, her whole face and the blurb above the
+ * floating bar, so the bar would sit on her chin and hide the blurb before the first
+ * scroll: measured at 320x568 and 412x568 (both text sizes), 360x568 and 412x640 at xl.
+ * The limits are where the measured blurb bottom plus the bar's own height stop fitting;
+ * below them the bar joins the page after the copy instead of floating over it, so there
+ * is nothing under it to hide, and its reserved spacer collapses so no gap is left.
+ */
+@media (max-aspect-ratio: 1 / 1) and (max-height: 810px) {
+  html[data-text="large"] .hero-home > .fixed {
+    position: static;
+    order: 5;
+  }
+  html[data-text="large"] .hero-home > .shrink-0 {
+    height: 0 !important;
+  }
+}
+@media (max-aspect-ratio: 1 / 1) and (max-height: 905px) {
+  html[data-text="xl"] .hero-home > .fixed {
+    position: static;
+    order: 5;
+  }
+  html[data-text="xl"] .hero-home > .shrink-0 {
+    height: 0 !important;
+  }
+}
+
 /* Between the painting's own proportions and a square window the painting is cropped at
    the top and bottom, so bias that crop upwards: her face stays clear of the copy on
    every window taller than it is wide, tablets included. */

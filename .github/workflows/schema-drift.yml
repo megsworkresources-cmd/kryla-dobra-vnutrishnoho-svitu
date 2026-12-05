@@ -12,6 +12,15 @@
 # Database) or a full SUPABASE_DB_URL still takes precedence when it exists: that path
 # also works if the function has not been deployed yet. Before 2026-12-01 neither secret
 # existed, so this workflow compared nothing and passed every day.
+#
+# It also runs on every pull request to `main`, so a migration or contract change is
+# compared with the deployed database before the merge rather than the morning after:
+# the scheduled run reports a mismatch hours late (this repository's crons fire 12–15
+# hours late), and a contract edit that contradicts the live schema or a migration whose
+# contract entry was forgotten is exactly what a merge would make permanent. The pull
+# request's merge result is checked out, which is the state the merge would deploy.
+# A pull-request run files nothing with `gh`: the red check on the pull request is the
+# report, and a pull request from a fork gets a read-only token that cannot write issues.
 
 name: Schema drift
 
@@ -19,6 +28,9 @@ on:
   schedule:
     # Daily at 05:43 UTC, before the deploy health check at 06:17.
     - cron: "43 5 * * *"
+  # The schema is compared before a merge, not only the next morning.
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -51,7 +63,10 @@ jobs:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: node scripts/schema-drift.mjs
       - name: Report failure
-        if: failure()
+        # Scheduled and dispatched runs have no pull request to point at; a pull-request
+        # run reports through its own failed check, and a fork's token cannot write an
+        # issue anyway.
+        if: failure() && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

@@ -2,10 +2,16 @@
 # where WebKit can actually launch with its system libraries. Locally the same suite
 # needs `bun run test:e2e:install` first, which cannot be done on every machine.
 #
-# The suite targets the deployed site by default: the tests only read pages and play
-# films, so nothing is written, and a runner needs no project env for Supabase.
-# Point E2E_BASE_URL at a preview deployment, or unset it to let Playwright start the
-# dev server itself (that needs the project's VITE_SUPABASE_* values in the job env).
+# The job builds the pull request's own bundle and serves it with scripts/serve-build.mjs,
+# which answers byte ranges for the recorded films and proxies the rest to Nitro, rather
+# than playing whatever production is currently serving: `webkit` gates the merge, so a
+# red run has to mean this pull request broke a film and a fix can go green before it
+# ships. A deployed site that regresses is the deploy probe's business, and
+# `E2E_BASE_URL=… bun run test:e2e` still lets a developer play production from their
+# machine.
+#
+# The build reads the public Supabase values from the committed `.env.production`, so
+# the job needs no project env of its own.
 
 name: WebKit film smoke
 
@@ -16,25 +22,22 @@ on:
 
 permissions:
   contents: read
+  # The pull-request run reads the status rollup to confirm its own check is required.
+  checks: read
+  pull-requests: read
+  statuses: read
 
 jobs:
   webkit:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     env:
       CI: "true"
-      # A repository variable wins; otherwise the step below asks scripts/site-url.mjs.
-      E2E_BASE_URL: ${{ vars.E2E_BASE_URL }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-      - name: Resolve the site to test
-        # The address lives in scripts/site-url.mjs, so a custom domain is not repeated here.
-        run: |
-          url="${E2E_BASE_URL:-$(node -e 'import("./scripts/site-url.mjs").then((m) => console.log(m.siteUrl()))')}"
-          echo "E2E_BASE_URL=$url" >> "$GITHUB_ENV"
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -43,12 +46,49 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Install WebKit and its system libraries
         run: bunx playwright install --with-deps webkit
-      - name: Play the four recorded films in WebKit
-        run: bun run test:e2e
+      - name: Verify this CI check is required on the base branch
+        # `webkit` gates merges, so a rename of this job would silently un-gate them: the
+        # branch protection rule would still name the old check, no run would ever produce
+        # it, and pull requests would wait on a check that can never appear. CHECK_NAME is
+        # the job id, so the renamed job looks for its new name and finds it unrequired.
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CHECK_NAME: ${{ github.job }}
+        run: node scripts/verify-required-check.mjs
+      - name: Build this pull request's bundle and play the four films against it
+        # One step on purpose: the Nitro server has to outlive the build and die with the
+        # tests, and a process started in an earlier step is not reliably still there.
+        env:
+          # playwright.config.ts uses an answering URL as the app and starts no dev server.
+          E2E_BASE_URL: http://127.0.0.1:4173
+        run: |
+          bun run build:pwa-test
+          PORT=4173 HOST=127.0.0.1 node scripts/serve-build.mjs > webkit-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          ready=""
+          for attempt in $(seq 1 90); do
+            if curl -fsS -o /dev/null "$E2E_BASE_URL/"; then ready="1"; break; fi
+            if ! kill -0 "$server" 2>/dev/null; then
+              echo "the production server exited before it answered"
+              cat webkit-server.log
+              exit 1
+            fi
+            sleep 2
+          done
+          if [ "$ready" != "1" ]; then
+            echo "the production server never answered on $E2E_BASE_URL"
+            cat webkit-server.log
+            exit 1
+          fi
+          bun run test:e2e
       - name: Keep the report when a film fails
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
-          path: playwright-report/
+          path: |
+            playwright-report/
+            webkit-server.log
           retention-days: 7

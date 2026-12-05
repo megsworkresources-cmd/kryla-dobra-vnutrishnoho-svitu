@@ -53,3 +53,4 @@
 - Story adventures share one QuestView module with bilingual content in src/content/quests.i18n.ts; each adventure is a thin route.
 - Recorded videos share browser-only focus ownership and honor saved/system reduced motion; late playback and background events cannot restart exited footage.
 - Shared-garden mutations use networkMode always with an offline guard and no retry, never Query's deferred mutation queue; offline status cannot imply confirmed sharing.
+- Formatting is a gate, not a habit: CI runs `bun run format:check` over the whole tree on every pull request and push to main, and the optional `.githooks/pre-commit` hook runs the same Prettier check on the staged index only — opt in per clone with `git config core.hooksPath .githooks`, because nothing installs it automatically and a clone that never opts in (including Lovable's sandbox) commits and pushes unchanged.

@@ -8,14 +8,14 @@ Only homepage layout changed. The illustrated opening now reserves enough vertic
 
 ## Fresh checks
 
-| Command / check | Result |
-| --- | --- |
-| `bun run lint` | Exit 0; no errors or warnings |
-| `bunx vitest run` | Exit 0; 50 test files, 258 tests passed |
-| Automatic local build/typecheck log | Latest entry at 18:07:39 UTC: `build OK`; no standalone typecheck invoked |
-| `lovable build status --json` | Saved starting HEAD's hosted preview build succeeded at 18:06:49 UTC; this is a preview build, not an independent production build of the subsequent homepage edit |
-| `lovable build diagnostics br_5048c80f-a285-5f43-be57-0b90496936ef --json` | Empty diagnostics and failed-target lists |
-| `python3 /tmp/browser/home/verify_home.py` | Eight fresh public UI scenarios passed: UA/EN at 320×568, 375×667, 393×852, 1280×1800; no horizontal overflow or page errors; adult link clear of fixed navigation; entry link reaches `/world` |
+| Command / check                                                            | Result                                                                                                                                                                                          |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run lint`                                                             | Exit 0; no errors or warnings                                                                                                                                                                   |
+| `bunx vitest run`                                                          | Exit 0; 50 test files, 258 tests passed                                                                                                                                                         |
+| Automatic local build/typecheck log                                        | Latest entry at 18:07:39 UTC: `build OK`; no standalone typecheck invoked                                                                                                                       |
+| `lovable build status --json`                                              | Saved starting HEAD's hosted preview build succeeded at 18:06:49 UTC; this is a preview build, not an independent production build of the subsequent homepage edit                              |
+| `lovable build diagnostics br_5048c80f-a285-5f43-be57-0b90496936ef --json` | Empty diagnostics and failed-target lists                                                                                                                                                       |
+| `python3 /tmp/browser/home/verify_home.py`                                 | Eight fresh public UI scenarios passed: UA/EN at 320×568, 375×667, 393×852, 1280×1800; no horizontal overflow or page errors; adult link clear of fixed navigation; entry link reaches `/world` |
 
 Screenshots were inspected before and after the fix, including the short 320×568 viewport where the original description box covered the girl's face. Browser evidence is desktop Chromium at phone sizes, not a physical iPhone or Android test.
 

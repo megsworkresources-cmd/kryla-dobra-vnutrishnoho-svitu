@@ -7,10 +7,10 @@
 #
 # Source repository: https://github.com/actions/dependency-review-action
 # Public documentation: https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/about-dependency-review#dependency-review-enforcement
-name: 'Dependency review'
+name: "Dependency review"
 on:
   pull_request:
-    branches: [ "main" ]
+    branches: ["main"]
   # Recovery path for a dropped pull_request event, the way node.js.yml has one: during an
   # Actions incident GitHub can drop the event, and then nothing ever reviews that change.
   # GitHub dispatches a workflow only against a branch or tag (never a raw SHA) and takes the
@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       base-ref:
-        description: 'Base commit to compare against, full 40-character SHA (the merge base on main).'
+        description: "Base commit to compare against, full 40-character SHA (the merge base on main)."
         required: true
       head-ref:
         description: "The pull request's head commit, full 40-character SHA."
@@ -41,9 +41,9 @@ jobs:
   dependency-review:
     runs-on: ubuntu-latest
     steps:
-      - name: 'Checkout repository'
+      - name: "Checkout repository"
         uses: actions/checkout@v7
-      - name: 'Dependency Review'
+      - name: "Dependency Review"
         uses: actions/dependency-review-action@v5
         # Commonly enabled options, see https://github.com/actions/dependency-review-action#configuration-options for all available options.
         with:

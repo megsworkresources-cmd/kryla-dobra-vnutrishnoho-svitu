@@ -3,6 +3,7 @@
 Starting HEAD: `026a7f4bc3b335642aef3da374eaf1fdd8b171a0`. No deployment, paid generation, infrastructure/auth/database changes, or imported artwork.
 
 ## Implementation
+
 - `src/components/StoryFilm.tsx`: invalidate pending playback on interruption, prevent stale replay, reset duration when source changes, claim exclusive video ownership, show the existing poster under reduced motion. Existing clip mappings, captions and retry retained.
 - `src/components/Character.tsx`: same ownership and saved/system motion preferences, synchronous background pause, late-play cleanup.
 - New `src/lib/video-focus.ts`, `src/hooks/use-media-motion.ts`: shared browser-only video ownership/preferences. New `src/hooks/use-online.ts`: event-based connectivity indicator.
@@ -14,6 +15,7 @@ Starting HEAD: `026a7f4bc3b335642aef3da374eaf1fdd8b171a0`. No deployment, paid g
 - Regression coverage in `src/test/story-film.test.tsx`, new `src/test/shared-garden-offline.test.tsx`; reusable browser acceptance in `scripts/verify-tranche4.py`. Architecture rules in `AGENTS.md`; tasks in `roadmap.md`.
 
 ## Exact verification
+
 - `bun run lint`: exit 0, no errors/warnings.
 - `bunx vitest run`: exit 0, **55 files / 279 tests**. Includes exclusive video ownership, saved reduced-motion poster, pagehide preventing replay, offline no-queue/no-false-success, reconnection explicit opt-in/opt-out and unannounced offline mutation failure.
 - `python3 scripts/verify-tranche4.py`: exit 0. Existing `/media/video/sunflower-story-full.mp4` genuinely played: currentTime advanced past 0.1s (recorded 0.225782s); visible Play used after initial paused state. Pause/resume passed; synthetic hidden/visible and pagehide/pageshow events paused and did not auto-resume; actual SPA navigation to World detached and paused the retained video element. System reduced motion showed poster with all videos paused.
@@ -26,6 +28,7 @@ Starting HEAD: `026a7f4bc3b335642aef3da374eaf1fdd8b171a0`. No deployment, paid g
 Follow-up clarification: that timestamp is historical tranche-4 evidence, not a fresh typecheck result. The managed log exposes only timestamped `build OK`, not the executed command/flags, exit code or separate typecheck output. Fresh narrow browser checks and two further stale-status fixes are documented in `audit-2026-11-21-tranche3.md`; no old route audit was repeated.
 
 ## Remaining external acceptance
+
 - Physical iPhone/Android audio, device interruptions, background/lock-screen behavior and voice quality need actual devices. Chromium events are not physical-device verification.
 - Actual production worker/artifact verification and installed-app offline launch require an environment exposing the managed production output. Caregiver routes intentionally cannot cold-launch from an offline navigation cache.
 - Media licenses/rights were not independently re-audited; no media generated, replaced, or imported. Longer films remain outside this tranche.

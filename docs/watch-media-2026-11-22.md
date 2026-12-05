@@ -4,14 +4,14 @@
 
 The six existing Watch cards retain their app-owned MP4 mappings and illustrated posters:
 
-| Watch card | Film |
-| --- | --- |
-| sunflower | `sunflower-story-full.mp4` |
-| hedgehog | `lantern-story-full.mp4` |
-| kite | `kite-story-full.mp4` |
-| bridge | `bridge-story-full.mp4` |
-| paints | `painting-friends.mp4` |
-| lullaby | `goodnight-friends.mp4` |
+| Watch card | Film                       |
+| ---------- | -------------------------- |
+| sunflower  | `sunflower-story-full.mp4` |
+| hedgehog   | `lantern-story-full.mp4`   |
+| kite       | `kite-story-full.mp4`      |
+| bridge     | `bridge-story-full.mp4`    |
+| paints     | `painting-friends.mp4`     |
+| lullaby    | `goodnight-friends.mp4`    |
 
 The cards have explicit accessible Play names. The shared player keeps play/pause and posters; a failed Watch film now unmounts the broken video, reveals the original illustrated story, explains the fallback in Ukrainian or English, and offers a retry control.
 

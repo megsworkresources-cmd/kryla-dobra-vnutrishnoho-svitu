@@ -2,12 +2,13 @@
 # where WebKit can actually launch with its system libraries. Locally the same suite
 # needs `bun run test:e2e:install` first, which cannot be done on every machine.
 #
-# The job builds the pull request's own bundle and serves it with Nitro's node server,
-# the way pwa-update.yml does, rather than playing whatever production is currently
-# serving: `webkit` gates the merge, so a red run has to mean this pull request broke a
-# film and a fix can go green before it ships. A deployed site that regresses is the
-# deploy probe's business, and `E2E_BASE_URL=… bun run test:e2e` still lets a developer
-# play production from their machine.
+# The job builds the pull request's own bundle and serves it with scripts/serve-build.mjs,
+# which answers byte ranges for the recorded films and proxies the rest to Nitro, rather
+# than playing whatever production is currently serving: `webkit` gates the merge, so a
+# red run has to mean this pull request broke a film and a fix can go green before it
+# ships. A deployed site that regresses is the deploy probe's business, and
+# `E2E_BASE_URL=… bun run test:e2e` still lets a developer play production from their
+# machine.
 #
 # The build reads the public Supabase values from the committed `.env.production`, so
 # the job needs no project env of its own.
@@ -63,7 +64,7 @@ jobs:
           E2E_BASE_URL: http://127.0.0.1:4173
         run: |
           bun run build:pwa-test
-          PORT=4173 HOST=127.0.0.1 node .output/server/index.mjs > webkit-server.log 2>&1 &
+          PORT=4173 HOST=127.0.0.1 node scripts/serve-build.mjs > webkit-server.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           ready=""

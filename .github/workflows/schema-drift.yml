@@ -36,6 +36,10 @@ on:
 permissions:
   contents: read
   issues: write
+  # The pull-request run reads the status rollup to confirm its own check is required.
+  checks: read
+  pull-requests: read
+  statuses: read
 
 jobs:
   drift:
@@ -56,6 +60,16 @@ jobs:
           package-manager-cache: false
       - name: Install dependencies
         run: bun install --frozen-lockfile
+      - name: Verify this CI check is required on the base branch
+        # `drift` gates merges, so a rename of this job would silently un-gate them: the
+        # branch protection rule would still name the old check, no run would ever produce
+        # it, and pull requests would wait on a check that can never appear. CHECK_NAME is
+        # the job id, so the renamed job looks for its new name and finds it unrequired.
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CHECK_NAME: ${{ github.job }}
+        run: node scripts/verify-required-check.mjs
       - name: Compare the deployed schema with the migrations
         env:
           # Optional: with either set, the check reads the catalogue directly instead.

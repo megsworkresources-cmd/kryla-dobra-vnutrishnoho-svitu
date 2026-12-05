@@ -851,6 +851,52 @@ textarea:focus-visible {
   }
 }
 
+/*
+ * At the larger text settings the copy column grows taller than the sky above her face:
+ * the title reaches her eyes and the description card reaches her chin. On those
+ * settings the copy leaves the painting altogether — title on paper, the painting as a
+ * full-width band, then the actions — so no text can reach her face at any text size.
+ * Portrait tablets hit the same wall, so this covers every window taller than it is wide.
+ */
+@media (max-aspect-ratio: 1 / 1) {
+  html[data-text="large"] .hero-copy,
+  html[data-text="xl"] .hero-copy {
+    display: contents;
+  }
+  html[data-text="large"] .hero-copy-top,
+  html[data-text="xl"] .hero-copy-top {
+    order: 1;
+  }
+  /* The painting keeps the space the copy leaves, between the title and the actions. */
+  html[data-text="large"] .hero-art,
+  html[data-text="xl"] .hero-art {
+    order: 2;
+    position: relative;
+    inset: auto;
+    flex: 1 1 0;
+    height: auto;
+    aspect-ratio: auto;
+    min-height: 13rem;
+    margin-top: 0.5rem;
+    overflow: hidden;
+  }
+  html[data-text="large"] .hero-art img,
+  html[data-text="xl"] .hero-art img {
+    object-position: center 30%;
+  }
+  html[data-text="large"] .hero-copy-bottom,
+  html[data-text="xl"] .hero-copy-bottom {
+    order: 3;
+    margin-top: 0;
+    padding-top: 1rem;
+  }
+  /* BottomNav's measured spacer, so the last controls still clear the bar. */
+  html[data-text="large"] .hero-home > .shrink-0,
+  html[data-text="xl"] .hero-home > .shrink-0 {
+    order: 4;
+  }
+}
+
 /* Between the painting's own proportions and a square window the painting is cropped at
    the top and bottom, so bias that crop upwards: her face stays clear of the copy on
    every window taller than it is wide, tablets included. */

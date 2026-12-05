@@ -52,6 +52,9 @@ const identityArguments = (argumentsList: string) =>
     .split(",")
     .map((argument) => argument.trim())
     .filter(Boolean)
+    // A default is not part of the identity: PostgreSQL reports the argument's type, so
+    // `p_silence interval = null` is `interval`, not `null`.
+    .map((argument) => argument.replace(/\s*=\s*[\s\S]*$/, ""))
     .map((argument) => argument.split(/\s+/).pop())
     .join(",");
 

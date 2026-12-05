@@ -16,7 +16,7 @@ export function LangToggle({ night }: { night?: boolean | undefined }) {
         }
       }}
       aria-pressed={lang === l}
-      className={`h-11 min-w-11 rounded-full px-2.5 text-xs font-extrabold press ${lang === l ? "bg-primary text-primary-foreground" : night ? "text-moon" : "text-foreground"}`}
+      className={`relative h-7 min-w-9 rounded-full px-1.5 text-[10px] font-extrabold press after:absolute after:inset-x-0 after:-inset-y-2 after:content-[''] ${lang === l ? "bg-primary text-primary-foreground" : night ? "text-moon" : "text-foreground"}`}
     >
       {label}
     </button>
@@ -25,7 +25,7 @@ export function LangToggle({ night }: { night?: boolean | undefined }) {
     <div
       role="group"
       aria-label="Мова / Language"
-      className={`${night ? "night-card" : "paper-card"} flex h-12 shrink-0 items-center gap-0.5 rounded-full px-1`}
+      className={`${night ? "night-card" : "paper-card"} flex h-8 shrink-0 items-center gap-0.5 rounded-full px-0.5`}
     >
       {btn("uk", "UA")}
       {btn("en", "EN")}

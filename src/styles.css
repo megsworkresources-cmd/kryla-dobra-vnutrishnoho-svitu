@@ -876,13 +876,26 @@ textarea:focus-visible {
     flex: 1 1 0;
     height: auto;
     aspect-ratio: auto;
+    /* Tall enough to hold her whole face and head, not just the eyes, so the fade into
+       the paper never lands on her chin at either text size. */
     min-height: 13rem;
     margin-top: 0.5rem;
     overflow: hidden;
   }
+  /* No copy sits over the painting at these sizes, so the veils that lighten it for
+     readable text would only wash the colour out of her face; the picture shows itself. */
+  html[data-text="large"] .hero-veil,
+  html[data-text="xl"] .hero-veil {
+    display: none;
+  }
   html[data-text="large"] .hero-art img,
   html[data-text="xl"] .hero-art img {
-    object-position: center 30%;
+    /* Bias the crop a little further down than the normal layout, so the extra height
+       lands below her chin rather than above her hair. */
+    object-position: center 38%;
+    /* Only the last sliver softens into the paper, so the band never fades over her chin. */
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.25rem), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 1.25rem), transparent);
   }
   html[data-text="large"] .hero-copy-bottom,
   html[data-text="xl"] .hero-copy-bottom {

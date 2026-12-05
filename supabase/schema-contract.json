@@ -349,7 +349,7 @@
         "current_setting('tykhe.drill', true)"
       ]
     },
-    "public.alert_job_stalled(text,null)": {
+    "public.alert_job_stalled(text,interval)": {
       "returns": "text",
       "security": "DEFINER",
       "volatility": "VOLATILE",

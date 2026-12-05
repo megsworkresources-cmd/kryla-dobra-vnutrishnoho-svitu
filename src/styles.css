@@ -827,12 +827,46 @@ textarea:focus-visible {
 }
 
 /*
+ * Phones hold the painting at its own proportions instead of stretching it to the
+ * hero's full height. A phone window is narrower than the painting, so filling it
+ * cropped the sides and zoomed her face down into the description card; sized to its
+ * aspect ratio at the top of the hero, the whole painting (house, fields, her face)
+ * stays in view and keeps a clear margin above the copy at every phone height and in
+ * either language. The spare height at the bottom of the hero stays paper, behind the
+ * buttons and the bottom bar.
+ * The landscape split below resets these two properties for its half-width column.
+ */
+@media (max-aspect-ratio: 1088 / 1920) {
+  .hero-art {
+    height: auto;
+    aspect-ratio: 1088 / 1920;
+    bottom: auto;
+    overflow: hidden;
+  }
+  /* The painting now ends above the buttons, so soften its last few centimetres into
+     the paper: no cut edge shows where the artwork stops. */
+  .hero-art img {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 4.5rem), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 4.5rem), transparent);
+  }
+}
+
+/* Between the painting's own proportions and a square window the painting is cropped at
+   the top and bottom, so bias that crop upwards: her face stays clear of the copy on
+   every window taller than it is wide, tablets included. */
+@media (min-aspect-ratio: 1088 / 1920) and (max-aspect-ratio: 1 / 1) {
+  .hero-art img {
+    object-position: center 22%;
+  }
+}
+
+/*
  * The hero painting is portrait, so a window wider than it is tall cannot show it
  * behind the copy without cropping into her: object-cover zooms the face up and the
  * description card lands on her chin. Past 1:1 — a desktop, a rotated phone, a short
  * laptop window — the hero becomes two columns instead: the painting keeps the right
- * half and the copy sits on paper beside it. Phones and portrait tablets keep the
- * full-bleed version, which already fits them.
+ * half and the copy sits on paper beside it. Phones keep the painting at its own
+ * proportions (above) and portrait tablets keep the full-bleed version, which fits.
  *
  * These rules are unlayered on purpose, like the short-landscape block above: they
  * outrank the Tailwind sizing and glass utilities on the same elements, so one media
@@ -846,6 +880,8 @@ textarea:focus-visible {
   }
   .hero-art {
     left: 50%;
+    bottom: 0;
+    height: auto;
   }
   .hero-art img {
     object-position: center 35%;

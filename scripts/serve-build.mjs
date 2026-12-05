@@ -22,6 +22,7 @@ import { spawn } from "node:child_process";
 import { createReadStream, promises as fs } from "node:fs";
 import { createServer, request as httpRequest } from "node:http";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const PORT = Number(process.env["PORT"] ?? 4173);
 const HOST = process.env["HOST"] ?? "127.0.0.1";
@@ -92,6 +93,13 @@ export function parseRange(header, size) {
   return { start, end };
 }
 
+/** What a file request gets: the whole file, the bytes asked for, or a refusal. */
+export function rangeResponse(header, size) {
+  if (!header) return { status: 200 };
+  const range = parseRange(header, size);
+  return range ? { status: 206, ...range } : { status: 416 };
+}
+
 function servePublic(req, res, { file, stat }) {
   const etag = `"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
   const headers = {
@@ -106,13 +114,15 @@ function servePublic(req, res, { file, stat }) {
     return;
   }
 
-  const range = parseRange(req.headers["range"], stat.size);
-  if (req.headers["range"] && !range) {
+  // WebKit only streams these files because they answer ranges; the test beside this
+  // script pins the 200/206/416 answers so a regression cannot hide until CI plays a film.
+  const range = rangeResponse(req.headers["range"], stat.size);
+  if (range.status === 416) {
     res.writeHead(416, { ...headers, "content-range": `bytes */${stat.size}` }).end();
     return;
   }
 
-  if (range) {
+  if (range.status === 206) {
     res.writeHead(206, {
       ...headers,
       "content-range": `bytes ${range.start}-${range.end}/${stat.size}`,
@@ -212,4 +222,8 @@ async function main() {
   });
 }
 
-await main();
+// Node has no `import.meta.main`, so run only as the entry point: the unit test imports
+// `parseRange`/`rangeResponse` above without starting a Nitro child or opening a port.
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await main();
+}

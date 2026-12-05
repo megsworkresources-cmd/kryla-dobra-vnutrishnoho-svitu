@@ -52,14 +52,19 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           CHECK_NAME: ${{ github.job }} (${{ matrix.node-version }})
         run: node scripts/verify-required-check.mjs
+      - name: Check formatting
+        # The repo-wide Prettier check gets its own step so drift fails the build: the
+        # `--fix` step lower down would otherwise reformat a drifted file silently and
+        # pass. `build (22.x)` and `build (24.x)` are required checks, so this gates merges.
+        run: bun run format:check
       - name: Typecheck
         run: bunx tsc --noEmit
       - name: Build
         run: bun run build
-      - name: Apply formatting
-        # AI Studio syncs sometimes land code that is not Prettier-formatted.
-        # Apply the project's own formatting rules before linting so formatting
-        # alone can never fail CI; real lint problems still fail the next step.
+      - name: Apply lint fixes
+        # AI Studio syncs sometimes land code that ESLint can fix on its own; apply those
+        # before linting so only real lint problems fail the next step. Formatting is not
+        # fixed silently: `Check formatting` above is the gate for Prettier drift.
         run: bunx eslint . --fix
       - name: Lint
         run: bun run lint

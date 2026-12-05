@@ -7,10 +7,11 @@
  * that /sitemap.xml still lists the public pages on the host /robots.txt advertises,
  * that /sw.js is still served fresh and carries the takeover flags, that /health.json
  * reports the database reachable with its required functions and names the AI mode
- * (AI off is a supported mode, not a failure), and that every video record under
- * src/assets/video streams with HTTP 206 and its recorded byte size. It also requires
- * /version.json to name the commit being checked (--expect, else HEAD), so a stale or
- * unexpected deployment fails instead of passing unlooked at.
+ * (AI off is a supported mode, not a failure), that the app, the deploy scripts and the
+ * database's deploy_site_url() still name the same published origin, and that every video
+ * record under src/assets/video streams with HTTP 206 and its recorded byte size. It also
+ * requires /version.json to name the commit being checked (--expect, else HEAD), so a stale
+ * or unexpected deployment fails instead of passing unlooked at.
  *
  * On the production URL it also probes Supabase Auth with an expired token to
  * confirm the Site URL and the signup/reset callbacks still point at this
@@ -25,6 +26,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { checkSiteOriginAgreement } from "./site-origin.mjs";
 import { siteUrl } from "./site-url.mjs";
 
 // Local values live in .env.local (untracked); .env is kept for older checkouts.
@@ -334,6 +336,26 @@ try {
   }
 } catch (error) {
   fail(`robots.txt: ${error.message}`);
+}
+
+/**
+ * The origin is one value per layer so a domain switch is three edits, not fourteen: the app
+ * keeps it in src/content/site-url.ts, these scripts in scripts/site-url.mjs, and the probe
+ * and alert messages in public.deploy_site_url(). Three copies is also three chances to miss
+ * one, and a site whose sitemap and alert links disagree still answers every other check, so
+ * this is what notices. The database value is read from the deployed function's stored
+ * definition through schema_snapshot(), with the publishable key — deploy_site_url() itself
+ * needs no public grant for that.
+ */
+try {
+  const agreement = await checkSiteOriginAgreement();
+  if (agreement.ok) {
+    pass(agreement.line);
+  } else {
+    for (const problem of agreement.problems) fail(problem);
+  }
+} catch (error) {
+  fail(`site origin: ${error.message}`);
 }
 
 /**

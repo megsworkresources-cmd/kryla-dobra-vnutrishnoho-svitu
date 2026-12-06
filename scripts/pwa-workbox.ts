@@ -60,7 +60,10 @@ export function pwaWorkboxOptions(): NonNullable<VitePWAOptions["workbox"]> {
  * after the copy, when both exist. Always starting from the full policy restores them then, and
  * verifyPwaOutput() still fails the build if the shipped worker has no offline.html.
  */
-export function syncPublicPwaGlobs(workbox?: { globDirectory?: string; globPatterns?: string[] }) {
+export function syncPublicPwaGlobs(workbox?: {
+  globDirectory?: string;
+  globPatterns?: string[] | undefined;
+}) {
   if (!workbox?.globDirectory) return;
   const directory = workbox.globDirectory;
   workbox.globPatterns = pwaWorkboxOptions().globPatterns?.filter(

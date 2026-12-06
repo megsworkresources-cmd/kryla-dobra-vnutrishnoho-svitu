@@ -4,7 +4,21 @@ import { SITE_URL } from "../content/site-url";
 // editor preview, or on a preview deployment, so previews stay fresh.
 const PREVIEW_LABEL = /^(?:id-preview|preview)(?:-[a-z0-9]+)?--.+$/;
 const LOVABLE_HOSTS = [".lovable.app", ".gpt-eng.com", ".gptengineer.run"];
-const PUBLISHED_HOST = new URL(SITE_URL).hostname.toLowerCase();
+
+/**
+ * Null when the configured site URL cannot be parsed: this runs at import, so a throw
+ * would blank the app. Without a host nothing matches production and every preview
+ * still refuses the worker.
+ */
+function publishedHost(): string | null {
+  try {
+    return new URL(SITE_URL).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+const PUBLISHED_HOST = publishedHost();
 
 /**
  * Hosts where a built-looking document is really a preview, so app features that belong to

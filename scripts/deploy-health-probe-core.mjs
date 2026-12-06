@@ -18,7 +18,10 @@
  * resources) and requires a 200 whose HTML still carries that page's `<title>`
  * (`20261203090000`, extended from two pages in `20261204120000`), so a commit that shipped
  * but no longer renders settles `broken` instead of passing as current — including when only
- * a child route broke.
+ * a child route broke. It fetches `/sw.js` in the same pass (`20261206120000`) and requires
+ * that worker to still precache `offline.html` and `manifest.webmanifest`: a build that
+ * shipped the preview kill switch answers every page and `/version.json` normally while
+ * offline reopening is dead, so without this check the probe would call it `in_sync`.
  *
  * There is no idle state here: production is either being compared with main on a clock or
  * it is not, so a stopped job, a live site that fell behind and an unreadable GitHub answer
@@ -164,7 +167,7 @@ export function evaluateDeployProbeHealth({
 
     case "broken":
       return fail([
-        `A page on production did not render${because} — the commit is current, but its build is broken.`,
+        `A production check failed${because} — the commit is current, but its build is broken.`,
       ]);
 
     case "unknown":

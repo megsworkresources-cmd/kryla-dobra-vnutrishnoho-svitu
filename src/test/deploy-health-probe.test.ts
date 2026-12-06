@@ -162,6 +162,17 @@ describe("hourly production probe health", () => {
     expect(verdict.problems.join(" ")).toContain("build is broken");
   });
 
+  it("fails when the production worker stopped precaching the offline files", () => {
+    const verdict = evaluateDeployProbeHealth({
+      ...inSync,
+      lastStatus: "broken",
+      lastDetail: 'production /sw.js does not precache "manifest.webmanifest"',
+    });
+    expect(verdict.ok).toBe(false);
+    expect(verdict.problems.join(" ")).toContain("does not precache");
+    expect(verdict.problems.join(" ")).toContain("build is broken");
+  });
+
   it("fails a verdict it does not recognise", () => {
     const verdict = evaluateDeployProbeHealth({ ...inSync, lastStatus: "pending" });
     expect(verdict.ok).toBe(false);

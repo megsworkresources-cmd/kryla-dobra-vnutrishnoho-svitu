@@ -70,6 +70,12 @@ jobs:
         run: bun run lint
       - name: Test
         run: bun run test
+      - name: Check the worker precache migration
+        # The deploy probe's migration only replaces function bodies, so the schema
+        # contract and drift checks stay green without it. This runs those bodies against
+        # an in-process Postgres (PGlite) with stubbed net/cron/vault objects, so a broken
+        # body or a wrong /sw.js verdict is red here instead of after it is applied.
+        run: bun run db:check-worker-precache
       # Formatting is applied in the runner before lint/tests. Do not push
       # formatter commits from Actions: protected main branches reject them,
       # and a matrix job must never try to write to the same branch.

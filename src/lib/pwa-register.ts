@@ -1,14 +1,21 @@
-// The only place the offline worker is registered. It never runs in dev,
-// inside the editor preview, or on preview hosts, so previews stay fresh.
+import { SITE_URL } from "../content/site-url";
+
+// The only place the offline worker is registered. It never runs in dev, inside the
+// editor preview, or on a preview deployment, so previews stay fresh.
 const PREVIEW_LABEL = /^(?:id-preview|preview)(?:-[a-z0-9]+)?--.+$/;
 const LOVABLE_HOSTS = [".lovable.app", ".gpt-eng.com", ".gptengineer.run"];
+const PUBLISHED_HOST = new URL(SITE_URL).hostname.toLowerCase();
 
 /**
- * Hosts where a built-looking document is really an editor preview, so app features that
- * belong to a real deployment (the offline worker, the error beacon) must stay quiet.
+ * Hosts where a built-looking document is really a preview, so app features that belong to
+ * a real deployment (the offline worker, the error beacon) must stay quiet.
  */
 export function isPreviewDeployment(hostname: string): boolean {
   const host = hostname.toLowerCase();
+  // A Vercel preview — its deployment URL, branch alias or team alias — is a sibling of
+  // the project's own *.vercel.app host. Only that published host is production; on any
+  // other one a worker left by an earlier visit keeps serving that preview's old build.
+  if (host !== PUBLISHED_HOST && host.endsWith(".vercel.app")) return true;
   const label = host.split(".")[0] ?? "";
   if (LOVABLE_HOSTS.some((d) => host.endsWith(d))) {
     if (PREVIEW_LABEL.test(label)) return true;

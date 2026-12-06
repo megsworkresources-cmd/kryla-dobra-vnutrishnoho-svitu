@@ -140,6 +140,7 @@ declare
   -- Not `route_http`: that would shadow the column of the same name in the update below.
   route_codes integer[];
   route_failures text[];
+  route_failure text;
   i integer;
 begin
   for probe in
@@ -222,11 +223,15 @@ begin
         route_codes := route_codes || route_status;
 
         if route_status is distinct from 200 then
-          route_failures := route_failures || format(
+          -- Both /sw.js markers read one response, so a failed download names itself once.
+          route_failure := format(
             'production %s answered %s',
             probe.route_paths[i],
             coalesce(route_status::text, 'nothing')
           );
+          if not (route_failure = any (route_failures)) then
+            route_failures := route_failures || route_failure;
+          end if;
         elsif position(probe.route_markers[i] in coalesce(route_body, '')) = 0 then
           -- "Rendered without its marker" would be nonsense for the worker script.
           route_failures := route_failures || case

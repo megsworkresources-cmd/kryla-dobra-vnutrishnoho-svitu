@@ -5,7 +5,8 @@
  * Verifies that the live page responds, that /privacy still serves every policy
  * section written in src/routes/privacy.tsx, that each page names itself canonical,
  * that /sitemap.xml still lists the public pages on the host /robots.txt advertises,
- * that /sw.js is still served fresh and carries the takeover flags, that /health.json
+ * that /sw.js is still served fresh, carries the takeover flags and still precaches the
+ * offline files, that /health.json
  * reports the database reachable with its required functions and names the AI mode
  * (AI off is a supported mode, not a failure), that the app, the deploy scripts and the
  * database's deploy_site_url() still name the same published origin, and that every video
@@ -363,6 +364,12 @@ try {
  * revalidated on every fetch: any freshness window is a window in which an installed app
  * cannot see a deploy. The takeover flags are what let a new worker replace the old one and
  * claim the open page at once, so a hosting header change cannot undo either silently.
+ *
+ * The precache check is the probe's, run within minutes of a deploy instead of waiting for
+ * the next quarter-hourly run: a build that shipped the preview kill switch answers every
+ * page normally and removes the caches offline reopening depends on, so the files have to
+ * be named in the worker itself. Quoted markers, so `fallbackURL:"/offline.html"` cannot
+ * pass for a precached entry.
  */
 
 /** The longest freshness any max-age/s-maxage on the header allows, in seconds; 0 if none. */
@@ -408,10 +415,16 @@ if (values["skip-worker"]) {
       if (missing.length) {
         problems.push(`it no longer activates immediately (${missing.join(" and ")} missing)`);
       }
+      const unlisted = ['"offline.html"', '"manifest.webmanifest"'].filter(
+        (file) => !source.includes(file),
+      );
+      if (unlisted.length) problems.push(`it no longer precaches ${unlisted.join(" and ")}`);
       if (problems.length) {
         fail(`worker: ${problems.join("; ")}`);
       } else {
-        pass(`worker: revalidated on every fetch (${cacheControl}) and carries the takeover flags`);
+        pass(
+          `worker: revalidated on every fetch (${cacheControl}), carries the takeover flags and precaches the offline files`,
+        );
       }
     }
   } catch (error) {

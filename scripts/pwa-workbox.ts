@@ -1,5 +1,10 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type { VitePWAOptions } from "vite-plugin-pwa";
 import { canCacheNavigation } from "../src/lib/pwa-policy";
+
+/** Public files Nitro copies into the client output only after the client and SSR builds end. */
+const PUBLIC_FILE_GLOBS = ["offline.html", "manifest.webmanifest"];
 
 /** The production worker and standalone acceptance harness use identical caching behavior. */
 export function pwaWorkboxOptions(): NonNullable<VitePWAOptions["workbox"]> {
@@ -11,11 +16,7 @@ export function pwaWorkboxOptions(): NonNullable<VitePWAOptions["workbox"]> {
     // once on takeover so the new HTML and its stylesheet are the ones on screen.
     skipWaiting: true,
     clientsClaim: true,
-    globPatterns: [
-      "**/*.{js,css,png,jpg,jpeg,webp,svg,woff2,mp3}",
-      "offline.html",
-      "manifest.webmanifest",
-    ],
+    globPatterns: ["**/*.{js,css,png,jpg,jpeg,webp,svg,woff2,mp3}", ...PUBLIC_FILE_GLOBS],
     maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
     navigateFallback: null,
     cleanupOutdatedCaches: true,
@@ -50,4 +51,22 @@ export function pwaWorkboxOptions(): NonNullable<VitePWAOptions["workbox"]> {
       },
     ],
   };
+}
+
+/**
+ * Called by vite-plugin-pwa before every generateSW(). The client and SSR passes run before Nitro
+ * copies `public/` into the client output, and a glob that matches nothing only makes Workbox
+ * warn, so those passes must not ask for files that cannot be there yet. The pass that ships runs
+ * after the copy, when both exist. Always starting from the full policy restores them then, and
+ * verifyPwaOutput() still fails the build if the shipped worker has no offline.html.
+ */
+export function syncPublicPwaGlobs(workbox?: {
+  globDirectory?: string;
+  globPatterns?: string[] | undefined;
+}) {
+  if (!workbox?.globDirectory) return;
+  const directory = workbox.globDirectory;
+  workbox.globPatterns = pwaWorkboxOptions().globPatterns?.filter(
+    (pattern) => !PUBLIC_FILE_GLOBS.includes(pattern) || existsSync(join(directory, pattern)),
+  );
 }

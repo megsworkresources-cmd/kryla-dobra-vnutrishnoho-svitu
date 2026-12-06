@@ -2,14 +2,6 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 /**
- * The first line of the preview worker, and the string a production build refuses to serve:
- * the two branches of `finalizePwa()` must never cross, because this worker answers every
- * page and `/version.json` normally while deleting the caches offline reopening depends on.
- */
-export const PREVIEW_WORKER_MARKER =
-  "Preview deployment: retire the offline worker an earlier build registered here.";
-
-/**
  * Preview deployments must not keep an offline worker. The page itself stops registering
  * one there, but a worker an earlier build left on that origin keeps serving its cached
  * document, which runs the old code and registers again — so the stale build survives
@@ -21,7 +13,7 @@ export const PREVIEW_WORKER_MARKER =
  * fetch handler, so nothing is answered from a cache while it is in charge.
  */
 export function previewKillSwitchWorker(): string {
-  return `// ${PREVIEW_WORKER_MARKER}
+  return `// Preview deployment: retire the offline worker an earlier build registered here.
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
 });

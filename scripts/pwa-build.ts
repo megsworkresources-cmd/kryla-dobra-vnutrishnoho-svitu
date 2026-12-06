@@ -2,11 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import type { Plugin } from "vite";
-import {
-  PREVIEW_WORKER_MARKER,
-  isPreviewBuild,
-  writePreviewKillSwitch,
-} from "./pwa-preview-worker";
+import { isPreviewBuild, writePreviewKillSwitch } from "./pwa-preview-worker";
 
 /** Lovable deploys the resolved client directory (currently dist/client), not .output/public. */
 export function clientOutputDirectory(config: {
@@ -33,26 +29,6 @@ export async function verifyPwaOutput(output: string) {
   const urls = inspectPrecache(source);
   await Promise.all(urls.map((url) => readFile(join(output, url))));
   return urls.length;
-}
-
-/**
- * A production build must never ship the preview kill switch.
- *
- * `isPreviewBuild()` decides the branch, but the branch alone is a decision, not a check:
- * VERCEL_ENV reaching the build as `preview` on a production deployment (or a leftover
- * preview worker in the client output) would publish a `/sw.js` that answers every page
- * normally, leaves `/version.json` untouched and quietly removes the caches offline
- * reopening depends on — and the deploy probe's page checks would all pass. This is the
- * last point before Nitro snapshots the file, so it reads what would actually ship.
- */
-async function assertProductionWorker(output: string) {
-  const source = await readFile(join(output, "sw.js"), "utf8");
-  if (source.includes(PREVIEW_WORKER_MARKER))
-    throw new Error(
-      "The production build is serving the preview kill switch: /sw.js retires the offline " +
-        "worker instead of precaching the app. Check VERCEL_ENV for this build and remove any " +
-        "preview worker left in the client output before shipping.",
-    );
 }
 
 /** The etag Nitro records for a public asset: byte length in hex, then a short SHA-1. */
@@ -134,7 +110,6 @@ export function finalizePwa(): Plugin {
           console.info("[PWA preview] /sw.js retires the offline worker");
           return;
         }
-        await assertProductionWorker(clientOutput);
         // Fails the build if the worker and the snapshot a local production server would use differ.
         const served = await assertServerBundleHasCurrentWorker(clientOutput);
         if (served)

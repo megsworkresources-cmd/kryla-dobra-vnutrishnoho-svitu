@@ -82,9 +82,10 @@ describe("PWA build output", () => {
 });
 
 /**
- * The branch that writes the kill switch is chosen from VERCEL_ENV, so the failure this
- * guards against is a production deployment taking it. These drive the real post-build
- * handler, not a copy of its rule, so removing the check fails the build's own test.
+ * generateSW() rewrites /sw.js in buildStart, so the post-build handler is the only place
+ * that can decide its final contents. These drive that handler rather than a copy of its
+ * rule: a production build must leave the generated worker alone, a preview build must
+ * replace it.
  */
 describe("the worker a production build finishes with", () => {
   const original = process.env["VERCEL_ENV"];
@@ -111,29 +112,21 @@ describe("the worker a production build finishes with", () => {
     await plugin.buildApp.handler();
   };
 
-  it("fails instead of shipping a preview kill switch", async () => {
-    process.env["VERCEL_ENV"] = "production";
-    const { root } = await outputWith(previewKillSwitchWorker());
-    try {
-      await expect(finishBuild(root)).rejects.toThrow("preview kill switch");
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
-  });
-
-  it("leaves an ordinary precaching worker in place", async () => {
+  it("never writes the kill switch into a production build", async () => {
     process.env["VERCEL_ENV"] = "production";
     const worker = 'self.precacheAndRoute([{url:"offline.html",revision:"1"}])';
     const { root, output } = await outputWith(worker);
     try {
       await expect(finishBuild(root)).resolves.toBeUndefined();
-      expect(await readFile(join(output, "sw.js"), "utf8")).toBe(worker);
+      const shipped = await readFile(join(output, "sw.js"), "utf8");
+      expect(shipped).toBe(worker);
+      expect(shipped).not.toContain("Preview deployment: retire");
     } finally {
       await rm(root, { recursive: true, force: true });
     }
   });
 
-  it("still writes the kill switch on a preview deployment", async () => {
+  it("replaces the generated worker only on a preview deployment", async () => {
     process.env["VERCEL_ENV"] = "preview";
     const { root, output } = await outputWith("self.precacheAndRoute([])");
     try {

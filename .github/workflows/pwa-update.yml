@@ -1,6 +1,7 @@
-# The service worker in a real Chromium, two ways: a second build must replace the
-# installed worker and reload the open page exactly once, and the app that actually ships
-# must install its own worker and reopen a page with the network off.
+# The service worker in a real Chromium, three ways: a second build must replace the
+# installed worker and reload the open page exactly once, the app that actually ships must
+# install its own worker and reopen a page with the network off, and a preview build's
+# worker must retire whatever an earlier preview left registered on its origin.
 #
 # On every pull request and every push to main, so a worker that breaks is caught before
 # the merge and again on the merge itself, rather than on a phone that keeps the previous
@@ -40,7 +41,7 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Install Chromium and its system libraries
         run: bunx playwright install --with-deps chromium
-      - name: Replace an installed worker, then reopen the shipped build offline
+      - name: Replace a worker, reopen the shipped build offline, retire a preview's worker
         run: bun run test:pwa
       - name: Keep the trace when the upgrade check fails
         if: failure()

@@ -58,7 +58,8 @@ export function pwaWorkboxOptions(): NonNullable<VitePWAOptions["workbox"]> {
  * copies `public/` into the client output, and a glob that matches nothing only makes Workbox
  * warn, so those passes must not ask for files that cannot be there yet. The pass that ships runs
  * after the copy, when both exist. Always starting from the full policy restores them then, and
- * verifyPwaOutput() still fails the build if the shipped worker has no offline.html.
+ * verifyPwaOutput() still fails the build if the shipped worker has no offline.html or
+ * manifest.webmanifest, the two files the deploy check and probe require it to precache.
  */
 export function syncPublicPwaGlobs(workbox?: {
   globDirectory?: string;

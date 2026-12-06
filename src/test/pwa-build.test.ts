@@ -28,11 +28,17 @@ describe("PWA build output", () => {
       await mkdir(join(output, "assets"), { recursive: true });
       await writeFile(
         join(output, "sw.js"),
-        'x.precacheAndRoute([{url:"assets/app.js",revision:null},{url:"assets/app.css",revision:null},{url:"offline.html",revision:"1"},{url:"icon-192.png",revision:"1"}])',
+        'x.precacheAndRoute([{url:"assets/app.js",revision:null},{url:"assets/app.css",revision:null},{url:"offline.html",revision:"1"},{url:"manifest.webmanifest",revision:"1"},{url:"icon-192.png",revision:"1"}])',
       );
-      for (const file of ["assets/app.js", "assets/app.css", "offline.html", "icon-192.png"])
+      for (const file of [
+        "assets/app.js",
+        "assets/app.css",
+        "offline.html",
+        "manifest.webmanifest",
+        "icon-192.png",
+      ])
         await writeFile(join(output, file), "test-asset");
-      expect(await verifyPwaOutput(output)).toBe(4);
+      expect(await verifyPwaOutput(output)).toBe(5);
       await rm(join(output, "icon-192.png"));
       await expect(verifyPwaOutput(output)).rejects.toMatchObject({ code: "ENOENT" });
     } finally {
@@ -45,12 +51,20 @@ describe("PWA build output", () => {
       inspectPrecache('x.precacheAndRoute([{url:"icon-192.png",revision:"1"}])'),
     ).toThrow("Incomplete PWA precache");
   });
-  it("requires executable assets, styles, icons and an offline fallback", () => {
+  it("requires executable assets, styles, icons, an offline fallback and the manifest", () => {
     expect(
+      inspectPrecache(
+        'x.precacheAndRoute([{url:"assets/app.js",revision:null},{url:"assets/app.css",revision:null},{url:"offline.html",revision:"1"},{url:"manifest.webmanifest",revision:"1"},{url:"icon-192.png",revision:"1"}])',
+      ),
+    ).toHaveLength(5);
+  });
+  it("rejects an offline fallback without the web app manifest", () => {
+    // The deploy check and probe require both files, so the build must not ship without either.
+    expect(() =>
       inspectPrecache(
         'x.precacheAndRoute([{url:"assets/app.js",revision:null},{url:"assets/app.css",revision:null},{url:"offline.html",revision:"1"},{url:"icon-192.png",revision:"1"}])',
       ),
-    ).toHaveLength(4);
+    ).toThrow(/Incomplete PWA precache: missing .*manifest/);
   });
   it("never runtime-caches accounts, caregiver data, APIs or OAuth", () => {
     for (const pathname of [

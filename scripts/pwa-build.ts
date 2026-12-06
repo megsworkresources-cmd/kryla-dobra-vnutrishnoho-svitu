@@ -17,7 +17,13 @@ export function inspectPrecache(source: string) {
   const urls = [...(manifest?.[1] ?? "").matchAll(/(?:"url"|url)\s*:\s*["']([^"']+)["']/g)].map(
     (match) => match[1] ?? "",
   );
-  for (const required of [/\.js$/, /\.css$/, /(?:^|\/)offline\.html$/, /(?:^|\/)icon-192\.png$/]) {
+  for (const required of [
+    /\.js$/,
+    /\.css$/,
+    /(?:^|\/)offline\.html$/,
+    /(?:^|\/)manifest\.webmanifest$/,
+    /(?:^|\/)icon-192\.png$/,
+  ]) {
     if (!urls.some((url) => required.test(url)))
       throw new Error(`Incomplete PWA precache: missing ${required.source}`);
   }

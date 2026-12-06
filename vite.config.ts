@@ -9,7 +9,7 @@ import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
 import { loadEnv } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { clientOutputDirectory, finalizePwa } from "./scripts/pwa-build";
-import { pwaWorkboxOptions } from "./scripts/pwa-workbox";
+import { pwaWorkboxOptions, syncPublicPwaGlobs } from "./scripts/pwa-workbox";
 import { writeDeployVersion } from "./scripts/deploy-version";
 
 // The framework's dev asset proxy serves recorded films and images from Lovable,
@@ -39,6 +39,13 @@ export default defineConfig({
             const clientOutput = clientOutputDirectory(config);
             options.outDir = clientOutput;
             options.workbox = { ...options.workbox, globDirectory: clientOutput };
+          },
+          // The client and SSR builds each generate a throwaway worker before Nitro copies
+          // `public/` into the output, so their scan must skip the files Nitro publishes later
+          // instead of warning about globs that match nothing. finalizePwa() regenerates after
+          // that copy, when the full pattern list matches.
+          beforeBuildServiceWorker(options) {
+            syncPublicPwaGlobs(options.workbox);
           },
         },
         workbox: pwaWorkboxOptions(),

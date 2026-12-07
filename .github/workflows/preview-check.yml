@@ -79,14 +79,17 @@ jobs:
         run: |
           # Vercel records the deployment when the build finishes and marks it ready a
           # second later, so this waits for the build rather than for the event.
-          # Only the serving project posts these deployments: the duplicate -bxwm
-          # project posts commit statuses, not deployments, so a Preview deployment on
-          # the head commit is the one this secret can read. If -bxwm ever starts
-          # posting deployments, the check fails on its 302 and points at the secret;
-          # exclude its environment here then.
+          # The serving project names its deployment environment exactly `Preview`, so
+          # match that name exactly instead of by prefix: another Vercel project's
+          # deployment carries an environment name with the project appended, and a
+          # prefix test would accept it. That duplicate project posted commit statuses
+          # rather than deployments while it existed, and its per-project environments
+          # are gone, so an exact match leaves one candidate per head commit. If a second
+          # project ever posts a deployment named exactly `Preview`, the check fails on
+          # its 302 and points at the secret.
           for attempt in $(seq 1 30); do
             id=$(gh api "repos/${{ github.repository }}/deployments?sha=$HEAD_SHA&per_page=100" \
-              --jq '[.[] | select(.environment | startswith("Preview"))][0].id // empty') || id=""
+              --jq '[.[] | select(.environment == "Preview")][0].id // empty') || id=""
             url=""
             if [ -n "$id" ]; then
               url=$(gh api "repos/${{ github.repository }}/deployments/$id/statuses?per_page=100" \

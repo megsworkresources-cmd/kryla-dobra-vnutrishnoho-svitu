@@ -1,7 +1,8 @@
-# Checks the production deployment (page, privacy, canonical, sitemap, robots,
-# Supabase auth redirects and video streaming) on every push to main, every day,
-# and on demand. The script uses only Node.js built-ins, so no dependency
-# install is needed.
+# Checks the production deployment (page, privacy, canonical, sitemap, robots, the
+# offline page and manifest, the service worker's precache, Supabase auth redirects
+# and video streaming) on every push to main, every day, and on demand, then reads
+# the quarter-hourly probe's verdict and the alert and report-watch jobs. The script
+# uses only Node.js built-ins, so no dependency install is needed.
 
 name: Deploy health check
 

@@ -74,7 +74,8 @@ jobs:
         # The deploy probe's migration only replaces function bodies, so the schema
         # contract and drift checks stay green without it. This runs those bodies against
         # an in-process Postgres (PGlite) with stubbed net/cron/vault objects, so a broken
-        # body or a wrong /sw.js verdict is red here instead of after it is applied.
+        # body or a wrong /sw.js or offline-file verdict is red here instead of after it
+        # is applied.
         run: bun run db:check-worker-precache
       # Formatting is applied in the runner before lint/tests. Do not push
       # formatter commits from Actions: protected main branches reject them,

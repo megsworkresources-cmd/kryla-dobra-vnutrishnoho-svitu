@@ -1,5 +1,5 @@
 /**
- * Local validation for supabase/migrations/20261206120000_deploy_health_worker_precache.sql.
+ * Local validation for supabase/migrations/20261207090000_deploy_health_offline_files.sql.
  *
  * Runs the migration against PGlite — PostgreSQL compiled to WASM, in-process, no server or
  * credentials — with the Supabase pieces it touches stubbed: `net.http_get` records each GET
@@ -7,11 +7,13 @@
  * `cron.schedule`/`cron.unschedule` and `vault.secrets`/`vault.decrypted_secrets` exist but are
  * unused by these functions, and `deploy_site_url()`/`alert_alert_jobs()` are minimal stand-ins.
  *
- * It then drives one probe through fire → answer → settle and asserts the `/sw.js` entries:
- * one download for both markers, in_sync only when both files are precached, broken with the
- * worker wording when either is missing, `fallbackURL:"/offline.html"` not counting as a
- * precache, and a non-200 or lost answer settling as such. This proves the function bodies run
- * and the verdicts are the intended ones; it does not exercise real pg_net, pg_cron or Vault.
+ * It then drives one probe through fire → answer → settle and asserts the offline entries:
+ * one `/sw.js` download for both markers, in_sync only when both files are precached, broken
+ * with the worker wording when either is missing, `fallbackURL:"/offline.html"` not counting
+ * as a precache, the two files themselves fetched at their real URLs and required to carry
+ * their marker, and a non-200 or lost answer settling as such. This proves the function bodies
+ * run and the verdicts are the intended ones; it does not exercise real pg_net, pg_cron or
+ * Vault.
  *
  *   bun run db:check-worker-precache
  *   node scripts/check-worker-precache-migration.mjs [path/to/migration.sql]
@@ -22,10 +24,7 @@ import { PGlite } from "@electric-sql/pglite";
 
 const MIGRATION =
   process.argv[2] ??
-  new URL(
-    "../supabase/migrations/20261206120000_deploy_health_worker_precache.sql",
-    import.meta.url,
-  );
+  new URL("../supabase/migrations/20261207090000_deploy_health_offline_files.sql", import.meta.url);
 
 const HARNESS = `
 create schema net;
@@ -99,6 +98,10 @@ const PAGE_MARKERS = [
   "<title>Королівство хмар",
   "<title>Ресурси для батьків",
 ];
+const OFFLINE_MARKER = "<title>Без мережі";
+const MANIFEST_MARKER = '"short_name"';
+const HEALTHY_OFFLINE = "<!doctype html><title>Без мережі — Тихе Місце</title>";
+const HEALTHY_MANIFEST = '{"name":"Тихе Місце","short_name":"Тихе Місце","start_url":"/"}';
 const HEALTHY_WORKER =
   'self.workbox.precaching.precacheAndRoute([{revision:"1",url:"offline.html"},' +
   '{revision:"2",url:"manifest.webmanifest"}]);self.skipWaiting();self.clientsClaim();';
@@ -151,10 +154,15 @@ async function probe(id) {
   return rows[0];
 }
 
-/** Answer every request of a fired probe: production, GitHub, six pages, then /sw.js. */
-async function answerAll({ swBody, homeBody } = {}) {
+/** Answer every request of a fired probe: production, GitHub, six pages, the two offline
+ * files, then /sw.js. */
+async function answerAll({ swBody, homeBody, offlineBody, manifestBody } = {}) {
   const reqs = await requests();
-  assert.equal(reqs.length, 9, "one request each for version, GitHub, six pages and /sw.js");
+  assert.equal(
+    reqs.length,
+    11,
+    "one request each for version, GitHub, six pages, the two offline files and /sw.js",
+  );
   await answer(reqs[0].id, 200, JSON.stringify({ commit: HEAD }));
   await answer(
     reqs[1].id,
@@ -165,7 +173,9 @@ async function answerAll({ swBody, homeBody } = {}) {
     const body = i === 0 && homeBody ? homeBody : `${PAGE_MARKERS[i]} ...`;
     await answer(reqs[2 + i].id, 200, body);
   }
-  await answer(reqs[8].id, 200, swBody);
+  await answer(reqs[8].id, 200, offlineBody ?? HEALTHY_OFFLINE);
+  await answer(reqs[9].id, 200, manifestBody ?? HEALTHY_MANIFEST);
+  await answer(reqs[10].id, 200, swBody);
   return reqs;
 }
 
@@ -186,13 +196,33 @@ try {
     "/games",
     "/clouds",
     "/resources",
+    "/offline.html",
+    "/manifest.webmanifest",
     "/sw.js",
     "/sw.js",
   ]);
-  assert.deepEqual(fired.route_markers.slice(6), ['"offline.html"', '"manifest.webmanifest"']);
-  assert.equal(fired.route_request_ids.length, 8);
-  assert.equal(fired.route_request_ids[6], fired.route_request_ids[7], "both markers use one GET");
-  assert.equal(reqs.length, 9, "one version, one GitHub, six pages, one /sw.js");
+  assert.deepEqual(fired.route_markers.slice(6), [
+    OFFLINE_MARKER,
+    MANIFEST_MARKER,
+    '"offline.html"',
+    '"manifest.webmanifest"',
+  ]);
+  assert.equal(fired.route_request_ids.length, 10);
+  assert.equal(fired.route_request_ids[8], fired.route_request_ids[9], "both markers use one GET");
+  assert.equal(
+    reqs.length,
+    11,
+    "one version, one GitHub, six pages, two offline files, one /sw.js",
+  );
+  const fileRequests = reqs.filter((request) =>
+    /\/(?:offline\.html|manifest\.webmanifest)$/.test(request.url),
+  );
+  assert.deepEqual(
+    fileRequests.map((request) => request.url),
+    ["https://prod.example.test/offline.html", "https://prod.example.test/manifest.webmanifest"],
+    "the files are fetched at the URLs the worker resolves, not cache-busted",
+  );
+  assert.equal(fileRequests[0].headers["Accept-Encoding"], "identity");
   const swRequests = reqs.filter((request) =>
     request.url.startsWith("https://prod.example.test/sw.js"),
   );
@@ -205,10 +235,10 @@ try {
   assert.equal(swRequests[0].timeout_ms, 10000);
   assert.equal(swRequests[0].headers["Accept-Encoding"], "identity");
   assert.deepEqual(
-    fired.route_request_ids.slice(0, 6),
-    reqs.slice(2, 8).map((request) => request.id),
+    fired.route_request_ids.slice(0, 8),
+    reqs.slice(2, 10).map((request) => request.id),
   );
-  pass("fire: /sw.js fetched once, two quoted markers settle on that one response");
+  pass("fire: the two offline files and one /sw.js download, with two quoted markers on it");
 
   await reset();
   const waiting = await fire();
@@ -228,12 +258,12 @@ try {
   const settled = await probe(healthy);
   assert.equal(settled.status, "in_sync");
   assert.equal(settled.detail, null);
-  assert.deepEqual(settled.route_http, Array(8).fill(200));
+  assert.deepEqual(settled.route_http, Array(10).fill(200));
   assert.equal(settled.production_http, 200);
   assert.equal(settled.github_http, 200);
   assert.equal(settled.deployed_commit, HEAD);
   assert.equal((await db.query("select count(*)::int as n from net._http_response")).rows[0].n, 0);
-  pass("settle: precaching worker settles in_sync with eight 200 route codes");
+  pass("settle: precaching worker and both served files settle in_sync with ten 200 route codes");
 
   await reset();
   const noOffline = await fire();
@@ -245,7 +275,7 @@ try {
   const brokenOffline = await probe(noOffline);
   assert.equal(brokenOffline.status, "broken");
   assert.equal(brokenOffline.detail, 'production /sw.js does not precache "offline.html"');
-  assert.deepEqual(brokenOffline.route_http, Array(8).fill(200));
+  assert.deepEqual(brokenOffline.route_http, Array(10).fill(200));
   pass("settle: missing offline.html is broken with the worker-specific detail");
 
   await reset();
@@ -286,7 +316,7 @@ try {
   const notFound = await fire();
   const answered = await answerAll({ swBody: HEALTHY_WORKER });
   await db.query("update net._http_response set status_code = 404, content = '' where id = $1", [
-    answered[8].id,
+    answered[10].id,
   ]);
   await age(notFound);
   assert.equal(await settle(), 1);
@@ -297,7 +327,7 @@ try {
     "production /sw.js answered 404",
     "named once, not once per marker",
   );
-  assert.equal(brokenStatus.route_http[7], 404);
+  assert.equal(brokenStatus.route_http[9], 404);
   pass("settle: a non-200 /sw.js settles broken before any marker check");
 
   await reset();
@@ -307,6 +337,8 @@ try {
   await answer(unanswered[1].id, 200, JSON.stringify({ sha: HEAD }));
   for (const [index, request] of unanswered.slice(2, 8).entries())
     await answer(request.id, 200, `${PAGE_MARKERS[index]} ...`);
+  await answer(unanswered[8].id, 200, HEALTHY_OFFLINE);
+  await answer(unanswered[9].id, 200, HEALTHY_MANIFEST);
   await age(lost, "5 minutes");
   assert.equal(await settle(), 1, "past the two-minute window a missing worker answer settles");
   const brokenLost = await probe(lost);
@@ -315,7 +347,7 @@ try {
   assert.equal(
     (
       await db.query(
-        "select route_http[8] is null as is_null from public.deploy_health_probes where id = $1",
+        "select route_http[10] is null as is_null from public.deploy_health_probes where id = $1",
         [lost],
       )
     ).rows[0].is_null,
@@ -323,6 +355,36 @@ try {
     "the lost /sw.js code stays SQL NULL",
   );
   pass("settle: a lost /sw.js answer settles broken as 'answered nothing'");
+
+  await reset();
+  const missingOffline = await fire();
+  await answerAll({
+    swBody: HEALTHY_WORKER,
+    offlineBody: "<!doctype html><title>Тихе Місце</title>",
+  });
+  await age(missingOffline);
+  assert.equal(await settle(), 1);
+  const brokenOfflineFile = await probe(missingOffline);
+  assert.equal(brokenOfflineFile.status, "broken");
+  assert.equal(
+    brokenOfflineFile.detail,
+    "production /offline.html answered 200 without <title>Без мережі",
+    "an SPA shell served for the offline page does not pass",
+  );
+  pass("settle: a 200 offline page without its title is broken, even with a healthy worker");
+
+  await reset();
+  const missingManifest = await fire();
+  const served = await answerAll({ swBody: HEALTHY_WORKER });
+  await db.query("update net._http_response set status_code = 404, content = '' where id = $1", [
+    served[9].id,
+  ]);
+  await age(missingManifest);
+  assert.equal(await settle(), 1);
+  const brokenManifestFile = await probe(missingManifest);
+  assert.equal(brokenManifestFile.status, "broken");
+  assert.equal(brokenManifestFile.detail, "production /manifest.webmanifest answered 404");
+  pass("settle: a 404 manifest is broken even though /sw.js still names it");
 
   console.log("\nAll checks passed against PGlite (PostgreSQL in WASM).");
 } finally {

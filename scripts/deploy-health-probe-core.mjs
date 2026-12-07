@@ -22,6 +22,9 @@
  * that worker to still precache `offline.html` and `manifest.webmanifest`: a build that
  * shipped the preview kill switch answers every page and `/version.json` normally while
  * offline reopening is dead, so without this check the probe would call it `in_sync`.
+ * It also fetches `offline.html` and `manifest.webmanifest` themselves (`20261207090000`):
+ * a worker that precaches entries which 404 still installs, so naming a file is not serving
+ * it, and the probe would otherwise call that offline app healthy.
  *
  * There is no idle state here: production is either being compared with main on a clock or
  * it is not, so a stopped job, a live site that fell behind and an unreadable GitHub answer

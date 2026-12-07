@@ -6,7 +6,8 @@
  * section written in src/routes/privacy.tsx, that each page names itself canonical,
  * that /sitemap.xml still lists the public pages on the host /robots.txt advertises,
  * that /sw.js is still served fresh, carries the takeover flags and still precaches the
- * offline files, that /health.json
+ * offline files, that those files themselves answer with the offline page's title and the
+ * manifest's `short_name`, that /health.json
  * reports the database reachable with its required functions and names the AI mode
  * (AI off is a supported mode, not a failure), that the app, the deploy scripts and the
  * database's deploy_site_url() still name the same published origin, and that every video
@@ -67,7 +68,7 @@ if (values.help) {
   --skip-auth     Skip the Supabase Auth redirect checks
   --skip-health   Skip the /health.json readiness check (local previews
                   without server secrets)
-  --skip-worker   Skip the /sw.js freshness check (a dev preview serves no worker)
+  --skip-worker   Skip the /sw.js and offline-file checks (a dev preview serves neither)
   -h, --help      Show this help`);
   process.exit(0);
 }
@@ -429,6 +430,59 @@ if (values["skip-worker"]) {
     }
   } catch (error) {
     fail(`worker: ${error.message}`);
+  }
+}
+
+if (!values["skip-worker"]) {
+  // The worker names these two files; naming them is not serving them. A precache entry that
+  // 404s still installs — Workbox records the failure — so offline navigation would fall back
+  // to nothing while every other check stays green.
+  try {
+    const response = await fetch(`${base}/offline.html`, {
+      headers: { "cache-control": "no-cache" },
+      redirect: "follow",
+    });
+    const type = response.headers.get("content-type") ?? "";
+    const body = await response.text();
+    const problems = [];
+    if (!response.ok) problems.push(`expected 200, got ${response.status}`);
+    if (!/text\/html/i.test(type)) problems.push(`content-type is ${type || "(missing)"}`);
+    if (!body.includes("<title>Без мережі")) problems.push("it is not the offline page");
+    if (problems.length) {
+      fail(`offline page: ${problems.join("; ")}`);
+    } else {
+      pass("offline page: /offline.html answers 200 with the offline fallback's title");
+    }
+  } catch (error) {
+    fail(`offline page: ${error.message}`);
+  }
+
+  try {
+    const response = await fetch(`${base}/manifest.webmanifest`, {
+      headers: { "cache-control": "no-cache" },
+      redirect: "follow",
+    });
+    const type = response.headers.get("content-type") ?? "";
+    const body = await response.text();
+    const problems = [];
+    if (!response.ok) problems.push(`expected 200, got ${response.status}`);
+    if (!/json/i.test(type)) problems.push(`content-type is ${type || "(missing)"}`);
+    let manifest = null;
+    try {
+      manifest = JSON.parse(body);
+    } catch {
+      manifest = null;
+    }
+    if (typeof manifest?.short_name !== "string" || !manifest.short_name) {
+      problems.push("it is not the app manifest");
+    }
+    if (problems.length) {
+      fail(`manifest: ${problems.join("; ")}`);
+    } else {
+      pass("manifest: /manifest.webmanifest answers 200 as the app manifest");
+    }
+  } catch (error) {
+    fail(`manifest: ${error.message}`);
   }
 }
 

@@ -5,11 +5,14 @@
  * Verifies that the live page responds, that /privacy still serves every policy
  * section written in src/routes/privacy.tsx, that each page names itself canonical,
  * that /sitemap.xml still lists the public pages on the host /robots.txt advertises,
- * that /sw.js is still served fresh and carries the takeover flags, that /health.json
- * reports the model
- * key and required database functions as present, and that every video record under
- * src/assets/video streams with HTTP 206 and its recorded byte size. When the
- * host exposes a deployment commit marker, it also checks that commit.
+ * that /sw.js is still served fresh, carries the takeover flags and still precaches the
+ * offline files, that /health.json
+ * reports the database reachable with its required functions and names the AI mode
+ * (AI off is a supported mode, not a failure), that the app, the deploy scripts and the
+ * database's deploy_site_url() still name the same published origin, and that every video
+ * record under src/assets/video streams with HTTP 206 and its recorded byte size. It also
+ * requires /version.json to name the commit being checked (--expect, else HEAD), so a stale
+ * or unexpected deployment fails instead of passing unlooked at.
  *
  * On the production URL it also probes Supabase Auth with an expired token to
  * confirm the Site URL and the signup/reset callbacks still point at this
@@ -24,6 +27,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { checkSiteOriginAgreement } from "./site-origin.mjs";
+import { siteUrl } from "./site-url.mjs";
 
 // Local values live in .env.local (untracked); .env is kept for older checkouts.
 for (const file of [".env.local", ".env"]) {
@@ -34,7 +39,9 @@ for (const file of [".env.local", ".env"]) {
   }
 }
 
-const DEFAULT_BASE = "https://kryla-dobra-vnutrishnoho-svitu.vercel.app";
+// The canonical origin, from the one place the deploy scripts keep it (scripts/site-url.mjs),
+// read after the env files above so SITE_URL there can move it.
+const DEFAULT_BASE = siteUrl();
 const VIDEO_RECORDS = path.resolve("src/assets/video");
 const POLICY_SOURCE = path.resolve("src/routes/privacy.tsx");
 
@@ -54,7 +61,8 @@ if (values.help) {
   console.log(`Usage: node scripts/verify-deploy.mjs [options]
 
   --base <url>    Site to check (default: ${DEFAULT_BASE})
-  --expect <sha>  Commit the deployment must contain (requires a commit marker)
+  --expect <sha>  Commit /version.json must name (default: local HEAD); a different
+                  commit fails the check
   --skip-commit   Only check the page and video responses (local previews)
   --skip-auth     Skip the Supabase Auth redirect checks
   --skip-health   Skip the /health.json readiness check (local previews
@@ -83,16 +91,6 @@ function git(args) {
   }).trim();
 }
 
-function isAncestor(ancestor, descendant) {
-  try {
-    execFileSync("git", ["merge-base", "--is-ancestor", ancestor, descendant], { stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-const expectExplicit = Boolean(values.expect);
 let expected = values.expect;
 if (!values["skip-commit"] && !expected) {
   try {
@@ -114,7 +112,6 @@ if (!assets.length) fail("no video asset records found in src/assets/video");
 console.log(`Checking ${base}`);
 console.log(`Expected commit: ${expected ?? "(not checked)"}\n`);
 
-let deployed = null;
 try {
   const response = await fetch(`${base}/?deploy-check=${Date.now()}`, {
     headers: { "cache-control": "no-cache" },
@@ -124,9 +121,7 @@ try {
     fail(`page: expected 200, got ${response.status}`);
   } else {
     pass("page responds 200");
-    const html = await response.text();
-    deployed = (await deployedCommitFromVersionFile()) ?? null;
-    deployed ??= html.match(/data-commit-sha="([0-9a-f]{7,40})"/i)?.[1] ?? null;
+    await response.body?.cancel().catch(() => {});
   }
 } catch (error) {
   fail(`page: ${error.message}`);
@@ -345,10 +340,36 @@ try {
 }
 
 /**
+ * The origin is one value per layer so a domain switch is three edits, not fourteen: the app
+ * keeps it in src/content/site-url.ts, these scripts in scripts/site-url.mjs, and the probe
+ * and alert messages in public.deploy_site_url(). Three copies is also three chances to miss
+ * one, and a site whose sitemap and alert links disagree still answers every other check, so
+ * this is what notices. The database value is read from the deployed function's stored
+ * definition through schema_snapshot(), with the publishable key — deploy_site_url() itself
+ * needs no public grant for that.
+ */
+try {
+  const agreement = await checkSiteOriginAgreement();
+  if (agreement.ok) {
+    pass(agreement.line);
+  } else {
+    for (const problem of agreement.problems) fail(problem);
+  }
+} catch (error) {
+  fail(`site origin: ${error.message}`);
+}
+
+/**
  * /sw.js is the one file an installed app re-fetches to discover a deploy, so it must be
  * revalidated on every fetch: any freshness window is a window in which an installed app
  * cannot see a deploy. The takeover flags are what let a new worker replace the old one and
  * claim the open page at once, so a hosting header change cannot undo either silently.
+ *
+ * The precache check is the probe's, run within minutes of a deploy instead of waiting for
+ * the next quarter-hourly run: a build that shipped the preview kill switch answers every
+ * page normally and removes the caches offline reopening depends on, so the files have to
+ * be named in the worker itself. Quoted markers, so `fallbackURL:"/offline.html"` cannot
+ * pass for a precached entry.
  */
 
 /** The longest freshness any max-age/s-maxage on the header allows, in seconds; 0 if none. */
@@ -394,10 +415,16 @@ if (values["skip-worker"]) {
       if (missing.length) {
         problems.push(`it no longer activates immediately (${missing.join(" and ")} missing)`);
       }
+      const unlisted = ['"offline.html"', '"manifest.webmanifest"'].filter(
+        (file) => !source.includes(file),
+      );
+      if (unlisted.length) problems.push(`it no longer precaches ${unlisted.join(" and ")}`);
       if (problems.length) {
         fail(`worker: ${problems.join("; ")}`);
       } else {
-        pass(`worker: revalidated on every fetch (${cacheControl}) and carries the takeover flags`);
+        pass(
+          `worker: revalidated on every fetch (${cacheControl}), carries the takeover flags and precaches the offline files`,
+        );
       }
     }
   } catch (error) {
@@ -413,25 +440,34 @@ if (values["skip-health"]) {
       headers: { "cache-control": "no-cache" },
       redirect: "follow",
     });
-    if (!response.ok) {
+    // A 503 is the readiness answer, not an unreadable one: read its body so the
+    // reason below names the database instead of only the status code.
+    if (!response.ok && response.status !== 503) {
       fail(`health endpoint: expected 200, got ${response.status}`);
     } else {
       const report = await response.json();
       const database = report?.database ?? {};
+      const ai = report?.ai ?? {};
       const problems = [];
-      if (report?.ai?.disabled === true) {
-        // The operator's switch wins over a missing key, so name it first: during
-        // containment this is the intended state, not a broken deployment.
-        problems.push("AI_DISABLED is set on this deployment; remove it to restore AI");
-      } else if (report?.ai?.providerKey !== true) {
-        problems.push("LOVABLE_API_KEY is not set on the host");
-      } else if (report?.ai?.enabled === false) {
-        // A key that is present but switched off is a misconfiguration on the
-        // production host: preview deployments and AI_DISABLED must not serve it.
-        problems.push(
-          `AI is switched off on this deployment (${report.ai.offReason ?? "unknown reason"})`,
-        );
-      } else if (report?.environment && report.environment !== "production") {
+      // AI off is a supported mode: the app serves written fallbacks and says so,
+      // so a missing key or AI_DISABLED is named rather than counted as broken.
+      let aiMode = "";
+      if (ai.enabled === true) {
+        aiMode = "AI is available";
+      } else if (ai.disabled === true || ai.offReason === "disabled") {
+        aiMode = "AI is off because AI_DISABLED is set on this deployment (containment mode)";
+      } else if (ai.offReason === "no_key") {
+        aiMode =
+          "AI is off because no model key is set on the host, so the app serves its written fallbacks";
+      } else if (ai.enabled === false) {
+        // Any other reason (a preview deployment labelling itself production, or a
+        // reason this check has never seen) is a state nobody chose, so it stays red.
+        problems.push(`AI is off for an unexpected reason (${ai.offReason ?? "none reported"})`);
+      } else {
+        problems.push("the health endpoint reports no ai section, so the AI mode is unknown");
+      }
+      // Independent of AI: a production host calling itself preview is a misconfiguration.
+      if (report?.environment && report.environment !== "production") {
         problems.push(`this deployment reports itself as ${report.environment}, not production`);
       }
       if (database.reachable !== true) {
@@ -454,7 +490,7 @@ if (values["skip-health"]) {
         fail(`health endpoint reports the app is not ready: ${problems.join("; ")}`);
       } else {
         pass(
-          `health endpoint reports the model key and required database functions present on ${database.project ?? "the configured project"}`,
+          `health endpoint reports ${database.project ?? "the configured project"} reachable with its required database functions; ${aiMode}`,
         );
       }
     }
@@ -463,20 +499,27 @@ if (values["skip-health"]) {
   }
 }
 
-if (!values["skip-commit"]) {
+/** The same commit, even when one side is abbreviated (7 characters or more). */
+function sameCommit(a, b) {
+  const x = a.toLowerCase();
+  const y = b.toLowerCase();
+  if (x === y) return true;
+  const [shorter, longer] = x.length <= y.length ? [x, y] : [y, x];
+  return shorter.length >= 7 && longer.startsWith(shorter);
+}
+
+if (!values["skip-commit"] && expected) {
+  // A deployment that cannot name its commit is exactly the stale case.
+  const deployed = await deployedCommitFromVersionFile();
   if (!deployed) {
-    if (expectExplicit) {
-      fail("deployed commit: --expect was given but this host exposes no commit marker");
-    } else {
-      console.log("• no commit marker at /version.json; skipping commit check");
-    }
-  } else if (expected && deployed === expected) {
-    pass(`deployed commit ${deployed.slice(0, 7)} matches HEAD`);
-  } else if (expected && isAncestor(expected, deployed)) {
-    pass(`deployed commit ${deployed.slice(0, 7)} includes ${expected.slice(0, 7)}`);
-  } else if (expected) {
     fail(
-      `deployed commit ${deployed.slice(0, 7)} is behind ${expected.slice(0, 7)} — deploy the current commit and retry`,
+      `deployed commit: ${base}/version.json does not name a commit, so this cannot be ${expected.slice(0, 7)} — the deployment is stale, missing the file, or blocked`,
+    );
+  } else if (sameCommit(deployed, expected)) {
+    pass(`deployed commit ${deployed.slice(0, 7)} matches ${expected.slice(0, 7)}`);
+  } else {
+    fail(
+      `deployed commit ${deployed.slice(0, 7)} does not match ${expected.slice(0, 7)} — the live site is stale or serving a different build`,
     );
   }
 }

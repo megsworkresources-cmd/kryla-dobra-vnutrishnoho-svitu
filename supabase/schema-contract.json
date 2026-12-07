@@ -5,7 +5,11 @@
       "rls": true,
       "columns": {
         "id": { "type": "bigint", "nullable": false, "default": null },
-        "dispatched_at": { "type": "timestamp with time zone", "nullable": false, "default": "now()" },
+        "dispatched_at": {
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
         "waiting": { "type": "integer", "nullable": false, "default": null },
         "status": { "type": "text", "nullable": false, "default": null },
         "detail": { "type": "text", "nullable": true, "default": null },
@@ -13,7 +17,136 @@
       },
       "grants": {
         "anon": ["DELETE", "INSERT", "REFERENCES", "SELECT", "TRIGGER", "TRUNCATE", "UPDATE"],
-        "authenticated": ["DELETE", "INSERT", "REFERENCES", "SELECT", "TRIGGER", "TRUNCATE", "UPDATE"]
+        "authenticated": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ]
+      },
+      "policies": {}
+    },
+    "public.client_error_events": {
+      "rls": true,
+      "columns": {
+        "bucket": { "type": "timestamp with time zone", "nullable": false, "default": null },
+        "kind": { "type": "text", "nullable": false, "default": null },
+        "route": { "type": "text", "nullable": false, "default": null },
+        "reports": { "type": "integer", "nullable": false, "default": "1" }
+      },
+      "grants": { "anon": [], "authenticated": [] },
+      "policies": {}
+    },
+    "public.client_error_alerts": {
+      "rls": true,
+      "columns": {
+        "id": { "type": "bigint", "nullable": false, "default": null },
+        "attempted_at": {
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        "status": { "type": "text", "nullable": false, "default": null },
+        "detail": { "type": "text", "nullable": true, "default": null },
+        "request_id": { "type": "bigint", "nullable": true, "default": null },
+        "http_status": { "type": "integer", "nullable": true, "default": null }
+      },
+      "grants": { "anon": [], "authenticated": [] },
+      "policies": {}
+    },
+    "public.deploy_alert_canaries": {
+      "rls": true,
+      "columns": {
+        "id": { "type": "bigint", "nullable": false, "default": null },
+        "attempted_at": {
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        "kind": { "type": "text", "nullable": false, "default": null },
+        "status": { "type": "text", "nullable": false, "default": null },
+        "http_status": { "type": "integer", "nullable": true, "default": null },
+        "detail": { "type": "text", "nullable": true, "default": null },
+        "request_id": { "type": "bigint", "nullable": true, "default": null }
+      },
+      "grants": { "anon": [], "authenticated": [] },
+      "policies": {}
+    },
+    "public.deploy_health_probes": {
+      "rls": true,
+      "columns": {
+        "id": { "type": "bigint", "nullable": false, "default": null },
+        "fired_at": {
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        "production_request_id": { "type": "bigint", "nullable": true, "default": null },
+        "main_request_id": { "type": "bigint", "nullable": true, "default": null },
+        "settled_at": {
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "default": null
+        },
+        "status": { "type": "text", "nullable": false, "default": null },
+        "production_http": { "type": "integer", "nullable": true, "default": null },
+        "github_http": { "type": "integer", "nullable": true, "default": null },
+        "deployed_commit": { "type": "text", "nullable": true, "default": null },
+        "main_commit": { "type": "text", "nullable": true, "default": null },
+        "main_committed_at": {
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "default": null
+        },
+        "detail": { "type": "text", "nullable": true, "default": null },
+        "route_paths": { "type": "ARRAY", "nullable": true, "default": null },
+        "route_markers": { "type": "ARRAY", "nullable": true, "default": null },
+        "route_request_ids": { "type": "ARRAY", "nullable": true, "default": null },
+        "route_http": { "type": "ARRAY", "nullable": true, "default": null }
+      },
+      "grants": {
+        "anon": ["DELETE", "INSERT", "REFERENCES", "SELECT", "TRIGGER", "TRUNCATE", "UPDATE"],
+        "authenticated": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ]
+      },
+      "policies": {}
+    },
+    "public.deploy_health_alerts": {
+      "rls": true,
+      "columns": {
+        "id": { "type": "bigint", "nullable": false, "default": null },
+        "attempted_at": {
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        "kind": { "type": "text", "nullable": false, "default": null },
+        "status": { "type": "text", "nullable": false, "default": null },
+        "detail": { "type": "text", "nullable": true, "default": null },
+        "request_id": { "type": "bigint", "nullable": true, "default": null },
+        "http_status": { "type": "integer", "nullable": true, "default": null }
+      },
+      "grants": {
+        "anon": ["DELETE", "INSERT", "REFERENCES", "SELECT", "TRIGGER", "TRUNCATE", "UPDATE"],
+        "authenticated": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ]
       },
       "policies": {}
     },
@@ -151,6 +284,183 @@
         "interval '45 minutes'",
         "status = 'no_token'"
       ]
+    },
+    "public.deploy_site_url()": {
+      "returns": "text",
+      "security": "INVOKER",
+      "volatility": "IMMUTABLE",
+      "config": [],
+      "grants": { "anon": [], "authenticated": [] }
+    },
+    "public.fire_deploy_health_probe()": {
+      "returns": "bigint",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "config": ["search_path=public, net"],
+      "grants": { "anon": [], "authenticated": [] },
+      "bodyMustInclude": [
+        "net.http_get",
+        "version.json",
+        "api.github.com",
+        "commits/main",
+        "insert into public.deploy_health_probes"
+      ]
+    },
+    "public.settle_deploy_health_probes()": {
+      "returns": "integer",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "config": ["search_path=public, net"],
+      "grants": { "anon": [], "authenticated": [] },
+      "bodyMustInclude": [
+        "net._http_response",
+        "status_code",
+        "in_sync",
+        "behind",
+        "unreachable",
+        "delete from net._http_response",
+        "route_markers",
+        "interval '30 days'"
+      ]
+    },
+    "public.record_client_error(text,text)": {
+      "returns": "void",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "config": ["search_path=public"],
+      "grants": { "anon": ["EXECUTE"], "authenticated": ["EXECUTE"] },
+      "bodyMustInclude": [
+        "on conflict (bucket, kind, route)",
+        "interval '1 minute'",
+        "least",
+        "interval '7 days'"
+      ]
+    },
+    "public.client_error_alert_kind()": {
+      "returns": "text",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "config": ["search_path=public"],
+      "grants": { "anon": [], "authenticated": [] },
+      "bodyMustInclude": [
+        "interval '15 minutes'",
+        "interval '75 minutes'",
+        "reports",
+        "current_setting('tykhe.drill', true)"
+      ]
+    },
+    "public.alert_job_stalled(text,interval)": {
+      "returns": "text",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "config": ["search_path=public"],
+      "grants": { "anon": [], "authenticated": [] },
+      "bodyMustInclude": [
+        "cron.job",
+        "cron.job_run_details",
+        "interval '10 minutes'",
+        "has never run"
+      ]
+    },
+    "public.alert_alert_jobs()": {
+      "returns": "text",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "config": ["search_path=public, net, vault"],
+      "grants": { "anon": [], "authenticated": [] },
+      "bodyMustInclude": [
+        "vault.decrypted_secrets",
+        "deploy_alert_webhook_url",
+        "net.http_post",
+        "deploy_alert_body",
+        "no_channel",
+        "net._http_response",
+        "interval '20 minutes'",
+        "[alert-jobs]"
+      ]
+    },
+    "public.alert_webhook_canary()": {
+      "returns": "text",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "config": ["search_path=public, net, vault"],
+      "grants": { "anon": [], "authenticated": [] },
+      "bodyMustInclude": [
+        "vault.decrypted_secrets",
+        "deploy_alert_webhook_url",
+        "net.http_post",
+        "deploy_alert_body",
+        "no_channel",
+        "[canary]"
+      ]
+    },
+    "public.alert_client_errors()": {
+      "returns": "text",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "config": ["search_path=public, net, vault"],
+      "grants": { "anon": [], "authenticated": [] },
+      "bodyMustInclude": [
+        "vault.decrypted_secrets",
+        "deploy_alert_webhook_url",
+        "net.http_post",
+        "deploy_alert_body",
+        "no_channel",
+        "net._http_response"
+      ]
+    },
+    "public.alert_deploy_health()": {
+      "returns": "text",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "config": ["search_path=public, net, vault"],
+      "grants": { "anon": [], "authenticated": [] },
+      "bodyMustInclude": [
+        "vault.decrypted_secrets",
+        "deploy_alert_webhook_url",
+        "net.http_post",
+        "deploy_health_alert_kind",
+        "deploy_alert_body",
+        "position('ntfy'",
+        "no_channel",
+        "net._http_response"
+      ]
+    },
+    "public.alert_pipeline_state()": {
+      "returns": "jsonb",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "config": ["search_path=public"],
+      "grants": { "anon": ["EXECUTE"], "authenticated": ["EXECUTE"] },
+      "bodyMustInclude": [
+        "deploy_health_alert_kind",
+        "client_error_alert_kind",
+        "interval '15 minutes'",
+        "interval '10 minutes'"
+      ]
+    },
+    "public.deploy_health_alert_kind()": {
+      "returns": "text[]",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "config": ["search_path=public"],
+      "grants": { "anon": [], "authenticated": [] },
+      "bodyMustInclude": [
+        "stale_probe",
+        "interval '45 minutes'",
+        "min ago",
+        "settled_at is null",
+        "limit 2",
+        "broken"
+      ]
+    },
+    "public.deploy_alert_body(text,text)": {
+      "returns": "jsonb",
+      "security": "INVOKER",
+      "volatility": "IMMUTABLE",
+      "config": [],
+      "grants": { "anon": [], "authenticated": [] },
+      "bodyMustInclude": ["discord.com/api/webhooks", "ntfy", "jsonb_build_object"]
     },
     "public.reserve_ai_credit(text,numeric,numeric,numeric,numeric)": {
       "returns": "TABLE(allowed boolean, reason text, user_used numeric, global_used numeric)",

@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { EXTRAS } from "./i18n.extras";
+import { requestLang } from "./lang-preference";
 import { getState, useStore, type Lang } from "./store";
 
 /**
@@ -1629,9 +1630,10 @@ export function pluralUk(n: number, one: string, few: string, many: string): str
   return rule === "one" ? one : rule === "few" ? few : many;
 }
 
-/** Non-reactive translate (route head(), loaders, server code paths). */
+/** Non-reactive translate (route head(), loaders, server code paths). On the server it
+ * follows the request's language cookie, so the HTML itself is in the child's language. */
 export function t(s: string, vars?: Record<string, string | number>): string {
-  return tr(s, getState().lang, vars);
+  return tr(s, requestLang() ?? getState().lang, vars);
 }
 
 /** Reactive translate: components re-render when the child switches language. */

@@ -1,16 +1,35 @@
-// The only place the offline worker is registered. It never runs in dev,
-// inside the editor preview, or on preview hosts, so previews stay fresh.
+import { SITE_URL } from "../content/site-url";
+
+// The only place the offline worker is registered. It never runs in dev, inside the
+// editor preview, or on a preview deployment, so previews stay fresh.
 const PREVIEW_LABEL = /^(?:id-preview|preview)(?:-[a-z0-9]+)?--.+$/;
 const LOVABLE_HOSTS = [".lovable.app", ".gpt-eng.com", ".gptengineer.run"];
 
-function refused(): boolean {
-  if (!import.meta.env.PROD) return true;
+/**
+ * Null when the configured site URL cannot be parsed: this runs at import, so a throw
+ * would blank the app. Without a host nothing matches production and every preview
+ * still refuses the worker.
+ */
+function publishedHost(): string | null {
   try {
-    if (window.self !== window.top) return true;
+    return new URL(SITE_URL).hostname.toLowerCase();
   } catch {
-    return true;
+    return null;
   }
-  const host = window.location.hostname.toLowerCase();
+}
+
+const PUBLISHED_HOST = publishedHost();
+
+/**
+ * Hosts where a built-looking document is really a preview, so app features that belong to
+ * a real deployment (the offline worker, the error beacon) must stay quiet.
+ */
+export function isPreviewDeployment(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  // A Vercel preview — its deployment URL, branch alias or team alias — is a sibling of
+  // the project's own *.vercel.app host. Only that published host is production; on any
+  // other one a worker left by an earlier visit keeps serving that preview's old build.
+  if (host !== PUBLISHED_HOST && host.endsWith(".vercel.app")) return true;
   const label = host.split(".")[0] ?? "";
   if (LOVABLE_HOSTS.some((d) => host.endsWith(d))) {
     if (PREVIEW_LABEL.test(label)) return true;
@@ -19,6 +38,17 @@ function refused(): boolean {
   for (const d of ["lovableproject.com", "lovableproject-dev.com", "beta.lovable.dev"]) {
     if (host === d || host.endsWith(`.${d}`)) return true;
   }
+  return false;
+}
+
+function refused(): boolean {
+  if (!import.meta.env.PROD) return true;
+  try {
+    if (window.self !== window.top) return true;
+  } catch {
+    return true;
+  }
+  if (isPreviewDeployment(window.location.hostname)) return true;
   if (new URLSearchParams(window.location.search).get("sw") === "off") return true;
   return false;
 }

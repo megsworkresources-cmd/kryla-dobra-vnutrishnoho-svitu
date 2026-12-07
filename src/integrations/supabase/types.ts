@@ -167,12 +167,195 @@ export type Database = {
         }
         Relationships: []
       }
+      client_error_alerts: {
+        Row: {
+          attempted_at: string
+          detail: string | null
+          http_status: number | null
+          id: number
+          request_id: number | null
+          status: string
+        }
+        Insert: {
+          attempted_at?: string
+          detail?: string | null
+          http_status?: number | null
+          id?: number
+          request_id?: number | null
+          status: string
+        }
+        Update: {
+          attempted_at?: string
+          detail?: string | null
+          http_status?: number | null
+          id?: number
+          request_id?: number | null
+          status?: string
+        }
+        Relationships: []
+      }
+      client_error_events: {
+        Row: {
+          bucket: string
+          kind: string
+          reports: number
+          route: string
+        }
+        Insert: {
+          bucket: string
+          kind: string
+          reports?: number
+          route: string
+        }
+        Update: {
+          bucket?: string
+          kind?: string
+          reports?: number
+          route?: string
+        }
+        Relationships: []
+      }
+      deploy_health_probes: {
+        Row: {
+          deployed_commit: string | null
+          detail: string | null
+          fired_at: string
+          github_http: number | null
+          id: number
+          main_commit: string | null
+          main_committed_at: string | null
+          main_request_id: number | null
+          production_http: number | null
+          production_request_id: number | null
+          route_http: number[] | null
+          route_markers: string[] | null
+          route_paths: string[] | null
+          route_request_ids: number[] | null
+          settled_at: string | null
+          status: string
+        }
+        Insert: {
+          deployed_commit?: string | null
+          detail?: string | null
+          fired_at?: string
+          github_http?: number | null
+          id?: number
+          main_commit?: string | null
+          main_committed_at?: string | null
+          main_request_id?: number | null
+          production_http?: number | null
+          production_request_id?: number | null
+          route_http?: number[] | null
+          route_markers?: string[] | null
+          route_paths?: string[] | null
+          route_request_ids?: number[] | null
+          settled_at?: string | null
+          status: string
+        }
+        Update: {
+          deployed_commit?: string | null
+          detail?: string | null
+          fired_at?: string
+          github_http?: number | null
+          id?: number
+          main_commit?: string | null
+          main_committed_at?: string | null
+          main_request_id?: number | null
+          production_http?: number | null
+          production_request_id?: number | null
+          settled_at?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
+      deploy_alert_canaries: {
+        Row: {
+          attempted_at: string
+          detail: string | null
+          http_status: number | null
+          id: number
+          kind: string
+          request_id: number | null
+          status: string
+        }
+        Insert: {
+          attempted_at?: string
+          detail?: string | null
+          http_status?: number | null
+          id?: never
+          kind: string
+          request_id?: number | null
+          status: string
+        }
+        Update: {
+          attempted_at?: string
+          detail?: string | null
+          http_status?: number | null
+          id?: never
+          kind?: string
+          request_id?: number | null
+          status?: string
+        }
+        Relationships: []
+      }
+      deploy_health_alerts: {
+        Row: {
+          attempted_at: string
+          detail: string | null
+          http_status: number | null
+          id: number
+          kind: string
+          request_id: number | null
+          status: string
+        }
+        Insert: {
+          attempted_at?: string
+          detail?: string | null
+          http_status?: number | null
+          id?: number
+          kind: string
+          request_id?: number | null
+          status: string
+        }
+        Update: {
+          attempted_at?: string
+          detail?: string | null
+          http_status?: number | null
+          id?: number
+          kind?: string
+          request_id?: number | null
+          status?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      alert_alert_jobs: { Args: never; Returns: string }
+      alert_job_stalled: {
+        Args: { p_jobname: string; p_silence?: string }
+        Returns: string
+      }
+      alert_webhook_canary: { Args: never; Returns: string }
+      alert_client_errors: { Args: never; Returns: string }
+      alert_deploy_health: { Args: never; Returns: string }
+      alert_pipeline_state: { Args: never; Returns: Json }
+      client_error_alert_kind: { Args: never; Returns: string }
+      deploy_alert_body: {
+        Args: { p_message: string; p_url: string }
+        Returns: Json
+      }
+      deploy_health_alert_kind: { Args: never; Returns: string[] }
       dispatch_report_watch: { Args: never; Returns: string }
+      deploy_site_url: { Args: never; Returns: string }
+      fire_deploy_health_probe: { Args: never; Returns: number }
+      settle_deploy_health_probes: { Args: never; Returns: number }
+      record_client_error: {
+        Args: { p_kind: string; p_route: string }
+        Returns: undefined
+      }
       reserve_ai_credit: {
         Args: {
           p_burst_limit: number

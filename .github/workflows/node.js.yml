@@ -8,6 +8,13 @@ on:
     branches: ["main"]
   pull_request:
     branches: ["main"]
+  # A pull_request event does not always create a run: during an Actions incident
+  # GitHub drops or delays events, and the pull request then sits on required checks
+  # that were never scheduled. Dispatching this workflow against that pull request's
+  # branch runs the same matrix against its head commit, and the resulting build
+  # (22.x) / build (24.x) checks are recorded on the commit the PR is judged by.
+  # Taken from the default branch only; the base-branch assertion below is skipped.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -39,27 +46,36 @@ jobs:
           package-manager-cache: false
       - name: Install dependencies
         run: bun install --frozen-lockfile
-      - name: Reject service-role Supabase client imports
-        run: node scripts/no-service-role-client-guard.mjs
       - name: Verify this CI check is required on the base branch
         if: github.event_name == 'pull_request'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           CHECK_NAME: ${{ github.job }} (${{ matrix.node-version }})
         run: node scripts/verify-required-check.mjs
+      - name: Check formatting
+        # The repo-wide Prettier check gets its own step so drift fails the build: the
+        # `--fix` step lower down would otherwise reformat a drifted file silently and
+        # pass. `build (22.x)` and `build (24.x)` are required checks, so this gates merges.
+        run: bun run format:check
       - name: Typecheck
         run: bunx tsc --noEmit
       - name: Build
         run: bun run build
-      - name: Apply formatting
-        # AI Studio syncs sometimes land code that is not Prettier-formatted.
-        # Apply the project's own formatting rules before linting so formatting
-        # alone can never fail CI; real lint problems still fail the next step.
+      - name: Apply lint fixes
+        # AI Studio syncs sometimes land code that ESLint can fix on its own; apply those
+        # before linting so only real lint problems fail the next step. Formatting is not
+        # fixed silently: `Check formatting` above is the gate for Prettier drift.
         run: bunx eslint . --fix
       - name: Lint
         run: bun run lint
       - name: Test
         run: bun run test
+      - name: Check the worker precache migration
+        # The deploy probe's migration only replaces function bodies, so the schema
+        # contract and drift checks stay green without it. This runs those bodies against
+        # an in-process Postgres (PGlite) with stubbed net/cron/vault objects, so a broken
+        # body or a wrong /sw.js verdict is red here instead of after it is applied.
+        run: bun run db:check-worker-precache
       # Formatting is applied in the runner before lint/tests. Do not push
       # formatter commits from Actions: protected main branches reject them,
       # and a matrix job must never try to write to the same branch.

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import type { Plugin } from "vite";
+import { isPreviewBuild, writePreviewKillSwitch } from "./pwa-preview-worker";
 
 /** Lovable deploys the resolved client directory (currently dist/client), not .output/public. */
 export function clientOutputDirectory(config: {
@@ -16,7 +17,13 @@ export function inspectPrecache(source: string) {
   const urls = [...(manifest?.[1] ?? "").matchAll(/(?:"url"|url)\s*:\s*["']([^"']+)["']/g)].map(
     (match) => match[1] ?? "",
   );
-  for (const required of [/\.js$/, /\.css$/, /(?:^|\/)offline\.html$/, /(?:^|\/)icon-192\.png$/]) {
+  for (const required of [
+    /\.js$/,
+    /\.css$/,
+    /(?:^|\/)offline\.html$/,
+    /(?:^|\/)manifest\.webmanifest$/,
+    /(?:^|\/)icon-192\.png$/,
+  ]) {
     if (!urls.some((url) => required.test(url)))
       throw new Error(`Incomplete PWA precache: missing ${required.source}`);
   }
@@ -101,9 +108,15 @@ export function finalizePwa(): Plugin {
     },
     buildApp: {
       order: "post",
-      // Fails the build if the worker and the snapshot a local production server would use differ.
       async handler() {
         if (!clientOutput) return;
+        // Last, so nothing in the build can put the generated worker back afterwards.
+        if (isPreviewBuild()) {
+          await writePreviewKillSwitch(clientOutput);
+          console.info("[PWA preview] /sw.js retires the offline worker");
+          return;
+        }
+        // Fails the build if the worker and the snapshot a local production server would use differ.
         const served = await assertServerBundleHasCurrentWorker(clientOutput);
         if (served)
           console.info(

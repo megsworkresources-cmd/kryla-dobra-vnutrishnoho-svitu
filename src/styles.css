@@ -825,3 +825,214 @@ textarea:focus-visible {
     max-height: calc(100dvh - 18rem);
   }
 }
+
+/*
+ * Phones hold the painting at its own proportions instead of stretching it to the
+ * hero's full height. A phone window is narrower than the painting, so filling it
+ * cropped the sides and zoomed her face down into the description card; sized to its
+ * aspect ratio at the top of the hero, the whole painting (house, fields, her face)
+ * stays in view and keeps a clear margin above the copy at every phone height and in
+ * either language. The spare height at the bottom of the hero stays paper, behind the
+ * buttons and the bottom bar.
+ * The landscape split below resets these two properties for its half-width column.
+ */
+@media (max-aspect-ratio: 1088 / 1920) {
+  .hero-art {
+    height: auto;
+    aspect-ratio: 1088 / 1920;
+    bottom: auto;
+    overflow: hidden;
+  }
+  /* The painting now ends above the buttons, so soften its last few centimetres into
+     the paper: no cut edge shows where the artwork stops. */
+  .hero-art img {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 4.5rem), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 4.5rem), transparent);
+  }
+}
+
+/*
+ * At the larger text settings the copy column grows taller than the sky above her face:
+ * the title reaches her eyes and the description card reaches her chin. On those
+ * settings the copy leaves the painting altogether — title on paper, the painting as a
+ * full-width band, then the actions — so no text can reach her face at any text size.
+ * Portrait tablets hit the same wall, so this covers every window taller than it is wide.
+ */
+@media (max-aspect-ratio: 1 / 1) {
+  html[data-text="large"] .hero-copy,
+  html[data-text="xl"] .hero-copy {
+    display: contents;
+  }
+  html[data-text="large"] .hero-copy-top,
+  html[data-text="xl"] .hero-copy-top {
+    order: 1;
+    /* The default 5rem of sky above the title is the cheapest room to give back: it buys
+       the painting the height it needs to keep her chin out of the fade while the blurb
+       still ends above the floating bar. */
+    padding-top: 3rem;
+  }
+  /* The painting keeps the space the copy leaves, between the title and the actions. */
+  html[data-text="large"] .hero-art,
+  html[data-text="xl"] .hero-art {
+    order: 2;
+    position: relative;
+    inset: auto;
+    flex: 1 1 0;
+    height: auto;
+    aspect-ratio: auto;
+    /* A floor that still holds her face, and a ceiling that keeps the blurb above the
+       floating bar. The cap is the bar plus the measured title, gap and blurb budget, so
+       a taller window simply shows more of the painting and a normal phone keeps the bar. */
+    min-height: 10rem;
+    max-height: calc(100svh - 30rem);
+    margin-top: 0.5rem;
+    overflow: hidden;
+  }
+  /* The longer xl blurb needs a little more of the window. */
+  html[data-text="xl"] .hero-art {
+    max-height: calc(100svh - 31rem);
+  }
+  /* No copy sits over the painting at these sizes, so the veils that lighten it for
+     readable text would only wash the colour out of her face; the picture shows itself. */
+  html[data-text="large"] .hero-veil,
+  html[data-text="xl"] .hero-veil {
+    display: none;
+  }
+  html[data-text="large"] .hero-art img,
+  html[data-text="xl"] .hero-art img {
+    /* Bias the crop down so the height that is left after the cap goes below her chin:
+       her whole head sits in a band as short as 10rem without touching the fade. */
+    object-position: center 45%;
+    /* Only the last sliver softens into the paper, so the band never fades over her chin. */
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.25rem), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 1.25rem), transparent);
+  }
+  html[data-text="large"] .hero-copy-bottom,
+  html[data-text="xl"] .hero-copy-bottom {
+    order: 3;
+    margin-top: 0;
+    padding-top: 1rem;
+  }
+  /* BottomNav's measured spacer, so the last controls still clear the bar. */
+  html[data-text="large"] .hero-home > .shrink-0,
+  html[data-text="xl"] .hero-home > .shrink-0 {
+    order: 4;
+  }
+}
+
+/*
+ * Below these heights even the floor-sized painting cannot sit above the floating bar
+ * with the blurb, so nothing fits: the bar joins the page after the copy instead of
+ * floating over it, and its reserved spacer collapses so no gap is left. Every normal
+ * phone stays above the xl limit and keeps the floating bar with a capped painting.
+ */
+@media (max-aspect-ratio: 1 / 1) and (max-height: 720px) {
+  html[data-text="large"] .hero-home > .fixed {
+    position: static;
+    order: 5;
+  }
+  html[data-text="large"] .hero-home > .shrink-0 {
+    height: 0 !important;
+  }
+}
+@media (max-aspect-ratio: 1 / 1) and (max-height: 780px) {
+  html[data-text="xl"] .hero-home > .fixed {
+    position: static;
+    order: 5;
+  }
+  html[data-text="xl"] .hero-home > .shrink-0 {
+    height: 0 !important;
+  }
+}
+
+/* Between the painting's own proportions and a square window the painting is cropped at
+   the top and bottom, so bias that crop upwards: her face stays clear of the copy on
+   every window taller than it is wide, tablets included. */
+@media (min-aspect-ratio: 1088 / 1920) and (max-aspect-ratio: 1 / 1) {
+  .hero-art img {
+    object-position: center 22%;
+  }
+}
+
+/*
+ * The hero painting is portrait, so a window wider than it is tall cannot show it
+ * behind the copy without cropping into her: object-cover zooms the face up and the
+ * description card lands on her chin. Past 1:1 — a desktop, a rotated phone, a short
+ * laptop window — the hero becomes two columns instead: the painting keeps the right
+ * half and the copy sits on paper beside it. Phones keep the painting at its own
+ * proportions (above) and portrait tablets keep the full-bleed version, which fits.
+ *
+ * These rules are unlayered on purpose, like the short-landscape block above: they
+ * outrank the Tailwind sizing and glass utilities on the same elements, so one media
+ * query can restyle the hero at every one of those widths.
+ */
+@media (min-aspect-ratio: 1 / 1) {
+  /* A tall composition is a portrait-phone idea: here the copy fits the window, so a
+     rotated phone shows it without scrolling past the painting. */
+  .hero-home {
+    min-height: 100svh;
+  }
+  .hero-art {
+    left: 50%;
+    bottom: 0;
+    height: auto;
+  }
+  .hero-art img {
+    object-position: center 35%;
+  }
+  /* No text sits over the painting, so neither lightening veil is needed. */
+  .hero-veil {
+    display: none;
+  }
+  .hero-seam {
+    display: block;
+  }
+  .hero-copy {
+    width: 50%;
+  }
+  .hero-copy-top,
+  .hero-copy-bottom {
+    padding-left: 2rem;
+    padding-right: 2rem;
+    text-align: left;
+  }
+  /* Clear of the language toggle that floats over the top-right corner, and of the
+     window edge when the copy cannot be centred in a very short window. */
+  .hero-copy-top {
+    padding-top: 2rem;
+  }
+  .hero-copy-bottom {
+    margin-top: 0.5rem;
+    padding-bottom: 0;
+  }
+  /* Sized for the half-width column, not for the window, so the title never wraps
+     on a rotated phone. */
+  .hero-title {
+    font-size: clamp(1.9rem, 4.5vw, 4.25rem);
+  }
+  /* On paper the description is plain text; the glass card existed to hold it over
+     the painting. */
+  .hero-blurb {
+    margin-inline: 0;
+    max-width: 30rem;
+    border-radius: 0;
+    background: none;
+    padding: 0;
+    font-size: 1.0625rem;
+    backdrop-filter: none;
+  }
+  .hero-install {
+    margin-inline: 0;
+  }
+}
+
+/* Only a window with room to spare centres the copy; a landscape phone keeps it at the
+   top, where it is visible without scrolling past the painting. */
+@media (min-aspect-ratio: 1 / 1) and (min-height: 34rem) {
+  .hero-copy {
+    justify-content: center;
+  }
+  .hero-copy-top {
+    padding-top: 0;
+  }
+}

@@ -31,14 +31,14 @@
 
 The uploaded set totals **six MP4s**, per the user's direct filesystem inventory correction (2026-11-21, 20:52 UTC): **three Hailuo `...Shadow_to_Bloom...mp4` files and three `output_720x1280...mp4` files**. Five is an incorrect count. Filename patterns below are supplied fragments, not invented full filenames. Dimensions are actual reported frame sizes, regardless of the output filename:
 
-| Reported item / filename pattern | Frame size | Frame rate | Duration | Content / provenance | Independent access in previous review |
-|---|---|---|---|---|---|
-| Hailuo copy 1: `...Shadow_to_Bloom...mp4` | 896×512 | 30 fps | 6.6 s | Hailuo; watermark/licensing not independently inspected | Raw bytes unavailable |
-| Hailuo copy 2: `...Shadow_to_Bloom...mp4` | 896×512 | 30 fps | 6.6 s | Second copy with the same reported metadata; byte identity not verified | Raw bytes unavailable |
-| Hailuo variant 3: `...Shadow_to_Bloom...mp4` | 1344×768 | 24 fps | 6.592 s | Hailuo alternate variant | Raw bytes unavailable |
-| Output variant 1: `output_720x1280...mp4` | 630×360 | 24 fps | 10.228 s | Renderforest-watermarked scene, per user | Raw bytes unavailable |
-| Output variant 2: `output_720x1280...mp4` | 910×512 | 30 fps | 8.067 s | Same Renderforest-watermarked scene, per user | Raw bytes unavailable |
-| Output variant 3: `output_720x1280...mp4` | 1280×720 | 30 fps | 8.067 s | Same Renderforest-watermarked scene, per user | Raw bytes unavailable |
+| Reported item / filename pattern             | Frame size | Frame rate | Duration | Content / provenance                                                    | Independent access in previous review |
+| -------------------------------------------- | ---------- | ---------- | -------- | ----------------------------------------------------------------------- | ------------------------------------- |
+| Hailuo copy 1: `...Shadow_to_Bloom...mp4`    | 896×512    | 30 fps     | 6.6 s    | Hailuo; watermark/licensing not independently inspected                 | Raw bytes unavailable                 |
+| Hailuo copy 2: `...Shadow_to_Bloom...mp4`    | 896×512    | 30 fps     | 6.6 s    | Second copy with the same reported metadata; byte identity not verified | Raw bytes unavailable                 |
+| Hailuo variant 3: `...Shadow_to_Bloom...mp4` | 1344×768   | 24 fps     | 6.592 s  | Hailuo alternate variant                                                | Raw bytes unavailable                 |
+| Output variant 1: `output_720x1280...mp4`    | 630×360    | 24 fps     | 10.228 s | Renderforest-watermarked scene, per user                                | Raw bytes unavailable                 |
+| Output variant 2: `output_720x1280...mp4`    | 910×512    | 30 fps     | 8.067 s  | Same Renderforest-watermarked scene, per user                           | Raw bytes unavailable                 |
+| Output variant 3: `output_720x1280...mp4`    | 1280×720   | 30 fps     | 8.067 s  | Same Renderforest-watermarked scene, per user                           | Raw bytes unavailable                 |
 
 The previous review checked both read-only upload mount and mirror recursively and found **zero accessible raw MP4/MOV/WebM uploads in that environment**. The available `app-source-code.zip` contained nine existing `.mp4.asset.json` pointers, **not raw MP4 footage**, no Hailuo/Renderforest-named entries. That access limitation does not contradict the user's six-file filesystem inventory. Dimensions, rates, durations and the shared Renderforest scene are now recorded from the user's correction, not claimed as independently measured or viewed. Full filenames, hashes, watermark frames and license documents remain unavailable to that review. The earlier single “6.6s Hailuo” mention is not a complete inventory and cannot establish repository presence.
 
@@ -53,6 +53,7 @@ Precisely blocked: independent six-video visual/audio/metadata/quality/provenanc
 ## Verification records
 
 Focused resource regression now retains 39 unique bilingual entries with valid HTTPS/filter references, unknown prices and 13 exact crisis contacts. Final commands/results:
+
 - `bun run lint`: exit 0, `$ eslint .`, no warnings/errors.
 - `bunx vitest run`: exit 0, **56 files / 296 tests**, started 20:50:19 UTC; includes 15 resource regressions and full i18n guard.
 - `python3 scripts/verify-media-garden.py`: exit 0, four actual Watch play/exit scenarios, four mobile signed-out caregiver entry and four authenticated offline/reconnect scenarios, zero page errors. Garden mutations remain intercepted; no live writes.

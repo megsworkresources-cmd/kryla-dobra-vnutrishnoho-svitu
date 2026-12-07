@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Opt-in Prettier gate for what you are about to commit.
+#
+# Enable it once per clone:
+#   git config core.hooksPath .githooks
+#
+# Nothing installs this automatically: no prepare/postinstall script touches git
+# config, so a clone that never opts in — including Lovable's sandbox — commits
+# and pushes exactly as before. CI keeps running the whole-tree check
+# (`bun run format:check`) on every pull request and push to main.
+#
+# Each file is read from the index (`git show :path`), so a partially staged
+# edit is judged on what the commit will actually contain. Entries excluded by
+# `.prettierignore`, and extensions Prettier has no parser for, are skipped.
+set -euo pipefail
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+prettier="$root/node_modules/.bin/prettier"
+if [ ! -x "$prettier" ]; then
+	echo "pre-commit: Prettier is not installed here; skipping the format check." >&2
+	echo "pre-commit: run 'bun install' to enable it." >&2
+	exit 0
+fi
+
+unformatted=()
+while IFS= read -r -d '' path; do
+	# An unusable --file-info answer falls through to the check rather than
+	# silently skipping the file.
+	info=$("$prettier" --file-info "$path" 2>/dev/null || true)
+	case "$info" in
+	*'"ignored": true'*) continue ;;
+	*'"inferredParser": null'*) continue ;;
+	esac
+	if ! git show ":$path" | "$prettier" --check --stdin-filepath "$path" >/dev/null 2>&1; then
+		unformatted+=("$path")
+	fi
+done < <(git diff --cached --name-only --diff-filter=ACMR -z)
+
+if [ ${#unformatted[@]} -gt 0 ]; then
+	{
+		echo "pre-commit: staged files are not Prettier-formatted:"
+		printf '  %s\n' "${unformatted[@]}"
+		echo "Run 'bun run format', stage the result, then commit again."
+		echo "CI still checks the whole tree; skip this once with: git commit --no-verify"
+	} >&2
+	exit 1
+fi

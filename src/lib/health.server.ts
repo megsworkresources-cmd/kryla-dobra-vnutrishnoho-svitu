@@ -11,6 +11,11 @@
  * function answers 404 (PGRST202), while an existing one that anonymous callers
  * may not execute answers 401/403. No argument reaches a real call, and the
  * functions are definer functions whose rejection happens before any write.
+ *
+ * Reachability is asked positively, not inferred from those refusals: a paused or
+ * proxy-fronted project can answer 401, 403 or an HTML page, none of which is 404,
+ * so "not 404" would call a dead project healthy. GoTrue answers its own health
+ * path with its name and version only while the project is serving.
  */
 import { aiOffReasonFor, aiSwitchEngaged, type AiOffReason } from "./ai-key.server";
 import { supabaseProjectUrl, supabasePublishableKey } from "./supabase-env";
@@ -85,10 +90,50 @@ function readEnv(): HealthEnv {
   };
 }
 
+/** GoTrue's health answer: public, and produced only by a serving project. */
+const AUTH_HEALTH_PATH = "/auth/v1/health";
+
+/**
+ * Positive proof that the Supabase project is serving, rather than an inference from
+ * how PostgREST refused a probe. GoTrue answers this path with its own name and
+ * version when the project is up; a paused project, a wrong host or a proxy error
+ * page never does, whatever status code it uses.
+ */
+export async function projectReachable(
+  env: Pick<HealthEnv, "supabaseUrl" | "supabaseKey">,
+  fetchImpl: FetchLike,
+): Promise<boolean> {
+  const url = env.supabaseUrl?.replace(/\/+$/, "");
+  if (!url || !env.supabaseKey) return false;
+  try {
+    const response = await fetchImpl(`${url}${AUTH_HEALTH_PATH}`, {
+      headers: {
+        apikey: env.supabaseKey,
+        accept: "application/json",
+        "cache-control": "no-cache",
+      },
+      redirect: "follow",
+    });
+    if (response.status !== 200) {
+      await response.body?.cancel().catch(() => {});
+      return false;
+    }
+    const report = (await response.json().catch(() => null)) as {
+      name?: unknown;
+      version?: unknown;
+    } | null;
+    return typeof report?.name === "string" && typeof report?.version === "string";
+  } catch {
+    return false;
+  }
+}
+
 /**
  * True when the named RPC exists in the exposed schema. PostgREST only answers
  * 404 when it cannot resolve the function at all; a permission refusal or an
- * argument rejection still proves the function is deployed.
+ * argument rejection still proves the function is deployed. A 5xx is neither:
+ * it means the database is not serving at all (paused, restarting, overloaded),
+ * so it throws and counts as unreachable.
  */
 export async function functionExists(
   env: Pick<HealthEnv, "supabaseUrl" | "supabaseKey">,
@@ -111,6 +156,9 @@ export async function functionExists(
     redirect: "follow",
   });
   await response.body?.cancel().catch(() => {});
+  // A paused project answers 5xx, and 404 would otherwise make that look like
+  // "function missing but reachable"; the endpoint's status code has to say down.
+  if (response.status >= 500) throw new Error(`PostgREST answered ${response.status}`);
   return response.status !== 404;
 }
 
@@ -119,12 +167,15 @@ export async function healthReport(
   env: HealthEnv = readEnv(),
   fetchImpl: FetchLike = fetch,
 ): Promise<HealthReport> {
-  let reachable = true;
-  const functions: Record<string, boolean> = {};
-  if (!env.supabaseUrl || !env.supabaseKey) {
-    reachable = false;
-    for (const name of Object.keys(REQUIRED_FUNCTIONS)) functions[name] = false;
-  } else {
+  // Every required function starts unproven: only a probe that answers proves one.
+  const functions: Record<string, boolean> = Object.fromEntries(
+    Object.keys(REQUIRED_FUNCTIONS).map((name) => [name, false]),
+  );
+  // Asked first and on its own: a paused project refuses the RPC probes with a status
+  // that used to look like a deployed function, so reachability cannot be their result.
+  let reachable = Boolean(env.supabaseUrl && env.supabaseKey);
+  if (reachable) reachable = await projectReachable(env, fetchImpl);
+  if (reachable) {
     for (const [name, args] of Object.entries(REQUIRED_FUNCTIONS)) {
       try {
         functions[name] = await functionExists(env, name, args, fetchImpl);

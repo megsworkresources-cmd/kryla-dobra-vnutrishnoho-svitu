@@ -14,7 +14,7 @@ import { createServer, type Server } from "node:http";
 import { copyFile, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { extname, join } from "node:path";
+import { extname, isAbsolute, join, relative, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
 import { pwaWorkboxOptions } from "../../scripts/pwa-workbox";
@@ -105,12 +105,21 @@ test.beforeAll(async () => {
   await buildVersion(fixtures.v2, "v2", module);
 
   server = createServer(async (request, response) => {
-    const path = (request.url ?? "/").split("?")[0] ?? "/";
-    const file = path === "/" ? "index.html" : path.slice(1);
+    const root = fixtures[active];
+    const pathname = (request.url ?? "/").split("?")[0] ?? "/";
+    // Resolve the request target inside the fixture root and refuse anything that
+    // normalises out of it, so a raw target such as `/../../etc/passwd` cannot read
+    // past the temporary directory the fixtures were written to.
+    const target = resolve(root, pathname === "/" ? "index.html" : `.${pathname}`);
+    const inside = relative(root, target);
+    if (inside.startsWith("..") || isAbsolute(inside)) {
+      response.writeHead(404).end("not found");
+      return;
+    }
     try {
-      const body = await readFile(join(fixtures[active], file));
+      const body = await readFile(target);
       response.writeHead(200, {
-        "content-type": CONTENT_TYPES[extname(file)] ?? "application/octet-stream",
+        "content-type": CONTENT_TYPES[extname(target)] ?? "application/octet-stream",
         // The worker script must be re-fetched when the test asks for an update.
         "cache-control": "no-store",
       });

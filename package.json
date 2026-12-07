@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
@@ -19,12 +20,17 @@
     "build:pwa-test": "NITRO_PRESET=node-server vite build",
     "db:drift": "node scripts/schema-drift.mjs",
     "db:drift:write": "node scripts/schema-drift.mjs --write",
+    "db:check-worker-precache": "node scripts/check-worker-precache-migration.mjs",
     "verify:deploy": "node scripts/verify-deploy.mjs",
     "verify:signups": "node scripts/signup-watch.mjs",
     "purge:reports": "node scripts/purge-reports.mjs",
     "check:retention": "node scripts/retention-health.mjs",
     "check:reports": "node scripts/report-watch.mjs",
-    "check:report-dispatch": "node scripts/report-watch-dispatch-health.mjs"
+    "check:report-dispatch": "node scripts/report-watch-dispatch-health.mjs",
+    "check:deploy-probe": "node scripts/deploy-health-probe-health.mjs",
+    "check:deploy-alerts": "node scripts/deploy-alert-health.mjs",
+    "drill:deploy-alert": "node scripts/deploy-alert-drill.mjs",
+    "check:preview": "node scripts/check-preview.mjs"
   },
   "overrides": {
     "rolldown": "1.2.1"
@@ -91,6 +97,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@eslint/js": "^9.32.0",
     "@lovable.dev/vite-tanstack-config": "2.27.1",
     "@playwright/test": "^1.65.1",

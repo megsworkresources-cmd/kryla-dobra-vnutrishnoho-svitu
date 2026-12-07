@@ -8,14 +8,14 @@ Continued from `b712295`, retaining the completed tranche-3 verification in `47d
 
 Six requested pages retrieved through website-fetch and saved privately under `/tmp/resource-source-review`. Retrieval alone is not proof of service delivery, availability, licensing or telephone connectivity.
 
-| Source | Evidence retrieved | Decision |
-|---|---|---|
-| [Cabinet of Ministers](https://www.kmu.gov.ua/news/vseukrainska-prohrama-mentalnoho-zdorovia-ty-iak-kudy-zvertatysia-za-dopomohoiu) | Publication dated 2023-06-02 explicitly lists 116111 (mobile) and 0800500225 (mobile/landline) for children/youth | Added official source card; retained both numbers. Historical hours not presented as freshly verified availability |
-| [UNHCR support directory](https://help.unhcr.org/ukraine/uk/ukraine-uk-where-to-seek-help-ua/supporting-your-feelings-and-worries-ua/) | Current 2026 partner directory, NPA 0800100102, La Strada 116123 and government 1547; NPA shown 09:00–17:00 | Replaced general UNHCR landing link with exact support directory; successful content retrieval supersedes earlier blocked status. Regional contacts remain on authoritative site, not duplicated |
-| [NPA help](https://help.npa-ua.org/) | Ukraine 0800100102, overseas numbers; Ukrainian hours “9:00 до 5:00”, English “09:00 AM to 05:00 AM” | Replaced old NPA link with actual help service. Conflicting/ambiguous schedules versus UNHCR and historical KMU: show “check the official site for hours”, not guessed hours |
-| [UNICEF Ukraine YouTube](https://www.youtube.com/@UNICEFUkraine1997) | Returned channel content with UNICEF Ukraine attribution, organization website, education/rights playlists; mixed war/mine-safety content. Response also contains an initial 401 banner | Added only adult/educator selection card, with preview-before-sharing and YouTube advertisements/recommendations warning. No embed, downloads, arbitrary channels, or blanket child-safe claim. Channel playback/ads not tested |
-| [Ministry of Education article](https://mon.gov.ua/news/distantsiyni-platformi-dlya-navchannya-samorozvitku-ta-otrimannya-dopomogi-y-perevirenoi-informatsii) | Canonical page opens and explicitly states NUMO online kindergarten ages 3–6 | Refined existing NUMO audience description |
-| [Children's government directory](https://dity.gov.ua/en/resources/to-watch) | Sparse category navigation, no individual recommendations in retrieved content | No new recommendation card or child-age guarantee from an empty category |
+| Source                                                                                                                                                        | Evidence retrieved                                                                                                                                                                      | Decision                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Cabinet of Ministers](https://www.kmu.gov.ua/news/vseukrainska-prohrama-mentalnoho-zdorovia-ty-iak-kudy-zvertatysia-za-dopomohoiu)                           | Publication dated 2023-06-02 explicitly lists 116111 (mobile) and 0800500225 (mobile/landline) for children/youth                                                                       | Added official source card; retained both numbers. Historical hours not presented as freshly verified availability                                                                                                              |
+| [UNHCR support directory](https://help.unhcr.org/ukraine/uk/ukraine-uk-where-to-seek-help-ua/supporting-your-feelings-and-worries-ua/)                        | Current 2026 partner directory, NPA 0800100102, La Strada 116123 and government 1547; NPA shown 09:00–17:00                                                                             | Replaced general UNHCR landing link with exact support directory; successful content retrieval supersedes earlier blocked status. Regional contacts remain on authoritative site, not duplicated                                |
+| [NPA help](https://help.npa-ua.org/)                                                                                                                          | Ukraine 0800100102, overseas numbers; Ukrainian hours “9:00 до 5:00”, English “09:00 AM to 05:00 AM”                                                                                    | Replaced old NPA link with actual help service. Conflicting/ambiguous schedules versus UNHCR and historical KMU: show “check the official site for hours”, not guessed hours                                                    |
+| [UNICEF Ukraine YouTube](https://www.youtube.com/@UNICEFUkraine1997)                                                                                          | Returned channel content with UNICEF Ukraine attribution, organization website, education/rights playlists; mixed war/mine-safety content. Response also contains an initial 401 banner | Added only adult/educator selection card, with preview-before-sharing and YouTube advertisements/recommendations warning. No embed, downloads, arbitrary channels, or blanket child-safe claim. Channel playback/ads not tested |
+| [Ministry of Education article](https://mon.gov.ua/news/distantsiyni-platformi-dlya-navchannya-samorozvitku-ta-otrimannya-dopomogi-y-perevirenoi-informatsii) | Canonical page opens and explicitly states NUMO online kindergarten ages 3–6                                                                                                            | Refined existing NUMO audience description                                                                                                                                                                                      |
+| [Children's government directory](https://dity.gov.ua/en/resources/to-watch)                                                                                  | Sparse category navigation, no individual recommendations in retrieved content                                                                                                          | No new recommendation card or child-age guarantee from an empty category                                                                                                                                                        |
 
 **Canonical MON URL actually retrieved:** `https://mon.gov.ua/news/distantsiyni-platformi-dlya-navchannya-samorozvitku-ta-otrimannya-dopomogi-y-perevirenoi-informatsii` (no space in `samorozvitku`, `dopomogi` spelling). Article confirms NУМО online kindergarten ages **3–6**. Existing NUMO card now explicitly identifies that age range and adult-guided educational—not treatment—use; broad filter buckets remain, not an eligibility guarantee.
 
@@ -38,6 +38,7 @@ Fresh recursive inspection: both `/mnt/user-uploads` and `/tmp/user-uploads` con
 **Concept sketch is accessible**, correcting any generic claim that this JPG was missing: `IMG_771B310AF7CC-1.jpg` **1424×1085**, opened and confirmed three-pose/concept layout with braided brown hair, purple top, blue trousers and sunflower. `IMG_9BB82FF2B2E4-1.jpg` **1997×1377** is the existing braided-girl portrait reference. Both remain reference-only; no flattened production art, new transfer or visual identity change.
 
 Reported book bibliography (user-supplied; PDFs unavailable here):
+
 - Аліна Штефан, **«Калюжа»**, Ranok; illustrations Марічка Трушковська.
 - Настя Музиченко, **«Сни для канапи»**, Ranok; illustrations Оксана Драчковська.
 
@@ -49,27 +50,27 @@ Original-writing proposals only, not added stories/features: a child chooses a q
 
 Fresh ffprobe of all **19 existing app MP4s** succeeded; exact filenames, dimensions, frame rates and durations retained in the table below. No duplicates removed or working footage replaced. This pass measures metadata, not new full-playback/license certification.
 
-| Existing file | Size | fps | Duration (s) |
-|---|---|---|---|
-| bridge-friends.mp4 | 1920×1080 | 24 | 8 |
-| bridge-story-full.mp4 | 1280×720 | 24 | 30.041667 |
-| character-daryna.mp4 | 720×1280 | 24 | 6 |
-| character-lihtaryk.mp4 | 720×1280 | 24 | 6 |
-| character-marko.mp4 | 720×1280 | 24 | 6 |
-| character-olenka.mp4 | 720×1280 | 24 | 6 |
-| character-solomiya.mp4 | 720×1280 | 24 | 6 |
-| character-taras.mp4 | 720×1280 | 24 | 6 |
-| goodnight-friends.mp4 | 1920×1080 | 24 | 8 |
-| kite-breeze.mp4 | 1920×1080 | 24 | 10 |
-| kite-story-full.mp4 | 1280×720 | 24 | 30.041667 |
-| lantern-friends.mp4 | 1920×1080 | 24 | 10 |
-| lantern-story-full.mp4 | 1280×720 | 24 | 30.041667 |
-| painting-friends.mp4 | 1920×1080 | 24 | 8 |
-| rain-friends.mp4 | 1920×1080 | 24 | 8 |
-| recorded-sunflower-growth.mp4 | 440×768 | 30 | 7.533333 |
-| sunflower-field.mp4 | 1920×1080 | 24 | 10 |
-| sunflower-story-full.mp4 | 1280×720 | 24 | 30.041667 |
-| woodland-bridge.mp4 | 1920×1080 | 24 | 8 |
+| Existing file                 | Size      | fps | Duration (s) |
+| ----------------------------- | --------- | --- | ------------ |
+| bridge-friends.mp4            | 1920×1080 | 24  | 8            |
+| bridge-story-full.mp4         | 1280×720  | 24  | 30.041667    |
+| character-daryna.mp4          | 720×1280  | 24  | 6            |
+| character-lihtaryk.mp4        | 720×1280  | 24  | 6            |
+| character-marko.mp4           | 720×1280  | 24  | 6            |
+| character-olenka.mp4          | 720×1280  | 24  | 6            |
+| character-solomiya.mp4        | 720×1280  | 24  | 6            |
+| character-taras.mp4           | 720×1280  | 24  | 6            |
+| goodnight-friends.mp4         | 1920×1080 | 24  | 8            |
+| kite-breeze.mp4               | 1920×1080 | 24  | 10           |
+| kite-story-full.mp4           | 1280×720  | 24  | 30.041667    |
+| lantern-friends.mp4           | 1920×1080 | 24  | 10           |
+| lantern-story-full.mp4        | 1280×720  | 24  | 30.041667    |
+| painting-friends.mp4          | 1920×1080 | 24  | 8            |
+| rain-friends.mp4              | 1920×1080 | 24  | 8            |
+| recorded-sunflower-growth.mp4 | 440×768   | 30  | 7.533333     |
+| sunflower-field.mp4           | 1920×1080 | 24  | 10           |
+| sunflower-story-full.mp4      | 1280×720  | 24  | 30.041667    |
+| woodland-bridge.mp4           | 1920×1080 | 24  | 8            |
 
 ## Verification
 

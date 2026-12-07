@@ -17,6 +17,11 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import {
+  CLIENT_ERROR_BEACON_PATH,
+  chunkRecoveryScript,
+  reportClientError,
+} from "../lib/client-error-beacon";
+import {
   ambientFor,
   playAmbient,
   sfx,
@@ -26,6 +31,7 @@ import {
   syncVolume,
 } from "@/lib/audio";
 import { markVisit, useStore } from "../lib/store";
+import { initialLang, rememberLang } from "@/lib/lang-preference";
 import { t, useT } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { authTransition, RECOVERY_KEY } from "@/lib/caregiver-session";
@@ -62,7 +68,9 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
+    // The document still answered 200, so nothing outside this browser can see it.
+    reportClientError("render", router.state.matches.at(-1)?.routeId ?? null);
+  }, [error, router]);
 
   return (
     <div className="flex min-h-dvh items-center justify-center bg-background px-4">
@@ -95,9 +103,6 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
-// Reload once when Safari can't load app files replaced by a newer publish.
-const STALE_CHUNK_RELOAD = `(function(){var k='tm-chunk-reload';function r(){try{var t=+sessionStorage.getItem(k)||0;if(Date.now()-t<10000)return;sessionStorage.setItem(k,String(Date.now()))}catch(e){}location.reload()}window.addEventListener('vite:preloadError',function(e){e.preventDefault();r()});window.addEventListener('unhandledrejection',function(e){var m=String(e.reason&&e.reason.message||e.reason||'');if(/Importing a module script failed|Failed to fetch dynamically imported module|error loading dynamically imported module/i.test(m))r()});window.addEventListener('error',function(e){var t=e.target;if(t&&t.tagName==='SCRIPT'&&t.type==='module')r()},true)})();`;
-
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
     meta: [
@@ -128,7 +133,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
     ],
-    scripts: [{ children: STALE_CHUNK_RELOAD }],
+    // Reload once when the browser can't load app files a newer publish replaced, and —
+    // in a real build — report it: a chunk that fails means this app never booted. The
+    // endpoint is an attribute on this element (every key but `children` becomes one), so
+    // the script itself carries no data, and dev leaves the attribute off.
+    scripts: [
+      {
+        ...(import.meta.env.PROD ? { "data-beacon": CLIENT_ERROR_BEACON_PATH } : {}),
+        children: chunkRecoveryScript(),
+      },
+    ],
   }),
   shellComponent: RootShell,
   component: RootComponent,
@@ -138,7 +152,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="uk">
+    <html lang={initialLang() ?? "uk"}>
       <head>
         {/*
           The hero heading paints in Philosopher 700, and both subsets load on every
@@ -160,6 +174,19 @@ function RootShell({ children }: { children: ReactNode }) {
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"
+        />
+        {/*
+          The device store is read after hydration, so a child who chose the larger
+          text settings watched the hero rearrange once it loaded. This runs before the
+          first paint and sets the same attribute the root effect sets after mount, so
+          the markup and the stylesheet agree from the start. Values match `textSize`
+          in store.ts; anything else is left to the effect.
+        */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              'try{var s=JSON.parse(localStorage.getItem("tyhe-mistse-v1")||"{}");if(s.textSize==="large"||s.textSize==="xl")document.documentElement.setAttribute("data-text",s.textSize)}catch(e){}',
+          }}
         />
         <HeadContent />
       </head>
@@ -241,6 +268,8 @@ function RootComponent() {
   }, [textSize]);
   useEffect(() => {
     document.documentElement.lang = lang;
+    // Carry the choice to the server so the next page load is already in this language.
+    rememberLang(lang);
   }, [lang]);
   useEffect(syncSpeechVolume, [sound, voice, volume, voiceVolume]);
   useEffect(syncVolume, [sound, volume, musicVolume, effectsVolume]);

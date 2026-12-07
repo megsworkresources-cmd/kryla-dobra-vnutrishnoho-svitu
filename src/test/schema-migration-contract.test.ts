@@ -9,7 +9,9 @@ import { describe, expect, it } from "vitest";
  * connection, which also covers pull requests in CI.
  *
  * Every migration is read, not just the baseline: a new table or RPC lands in its own
- * file, and a test that only knew the baseline would report it as undeclared.
+ * file, and a test that only knew the baseline would report it as undeclared. A later
+ * migration may also drop what an earlier one created, so those objects are subtracted
+ * the same way a replaced function is.
  */
 const root = process.cwd();
 const migrationsDirectory = path.join(root, "supabase/migrations");
@@ -28,11 +30,17 @@ const generatedTypes = readFileSync(path.join(root, "src/integrations/supabase/t
 
 const unique = (values: string[]) => [...new Set(values)];
 
+const droppedTables = unique(
+  [...migration.matchAll(/drop table if exists public\.(\w+)/gi)].map(
+    (match) => `public.${match[1]}`,
+  ),
+);
+
 const migrationTables = unique(
   [...migration.matchAll(/create table if not exists public\.(\w+)/gi)].map(
     (match) => `public.${match[1]}`,
   ),
-);
+).filter((table) => !droppedTables.includes(table));
 
 const migrationPolicies = [
   ...migration.matchAll(/create policy (?:"([^"]+)"|(\w+)) on public\.(\w+)/gi),
@@ -44,6 +52,9 @@ const identityArguments = (argumentsList: string) =>
     .split(",")
     .map((argument) => argument.trim())
     .filter(Boolean)
+    // A default is not part of the identity: PostgreSQL reports the argument's type, so
+    // `p_silence interval = null` is `interval`, not `null`.
+    .map((argument) => argument.replace(/\s*=\s*[\s\S]*$/, ""))
     .map((argument) => argument.split(/\s+/).pop())
     .join(",");
 

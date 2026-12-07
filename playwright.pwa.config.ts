@@ -1,8 +1,9 @@
 import { defineConfig } from "@playwright/test";
 
 /**
- * The offline worker, in a real browser, two ways: its update path against two generated
- * fixtures, and the shipped app against a complete production build.
+ * The offline worker, in a real browser, three ways: its update path against two generated
+ * fixtures, the shipped app against a complete production build, and the preview build's
+ * kill switch against the origin it retires.
  *
  * Kept apart from playwright.config.ts on purpose: the film suite runs WebKit against a
  * dev server or the deployed site, where `src/lib/pwa-register.ts` deliberately refuses to

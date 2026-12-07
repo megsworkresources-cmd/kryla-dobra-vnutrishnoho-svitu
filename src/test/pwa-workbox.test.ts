@@ -1,5 +1,8 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { pwaWorkboxOptions } from "../../scripts/pwa-workbox";
+import { pwaWorkboxOptions, syncPublicPwaGlobs } from "../../scripts/pwa-workbox";
 import { canCacheNavigation } from "@/lib/pwa-policy";
 
 describe("shared production and browser-harness worker policy", () => {
@@ -57,5 +60,31 @@ describe("shared production and browser-harness worker policy", () => {
         url: new URL("https://test.example/games"),
       }),
     ).toBe(true);
+  });
+});
+
+describe("public files Nitro publishes after the client build", () => {
+  it("scans for each public file only once it exists, and restores both when the pass ships", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "pwa-public-"));
+    try {
+      const workbox = { globDirectory: directory, globPatterns: pwaWorkboxOptions().globPatterns };
+
+      // The client and SSR passes run before Nitro copies public/ into the output.
+      syncPublicPwaGlobs(workbox);
+      expect(workbox.globPatterns).not.toContain("offline.html");
+      expect(workbox.globPatterns).not.toContain("manifest.webmanifest");
+      expect(workbox.globPatterns).toContain("**/*.{js,css,png,jpg,jpeg,webp,svg,woff2,mp3}");
+
+      await writeFile(join(directory, "offline.html"), "<!doctype html><title>offline</title>");
+      syncPublicPwaGlobs(workbox);
+      expect(workbox.globPatterns).toContain("offline.html");
+      expect(workbox.globPatterns).not.toContain("manifest.webmanifest");
+
+      await writeFile(join(directory, "manifest.webmanifest"), "{}");
+      syncPublicPwaGlobs(workbox);
+      expect(workbox.globPatterns).toEqual(pwaWorkboxOptions().globPatterns);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 });

@@ -1,7 +1,22 @@
 import "./lib/error-capture";
 
+import { getRequestHeader } from "@tanstack/react-start/server";
+
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { setServerCookieSource } from "./lib/lang-preference";
+
+// The device store cannot be read on the server, but the language cookie can: the server
+// renders every page in the child's own language. This entry is server-only, which is why
+// the request header is read here rather than in code the browser also loads. The read is
+// lazy — the header belongs to whichever request is rendering at that moment.
+setServerCookieSource(() => {
+  try {
+    return getRequestHeader("cookie");
+  } catch {
+    return undefined;
+  }
+});
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;

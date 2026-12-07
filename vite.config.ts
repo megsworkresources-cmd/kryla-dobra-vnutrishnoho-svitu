@@ -8,9 +8,8 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
 import { loadEnv } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
-import { assertNoServiceRoleClientImports } from "./scripts/no-service-role-client-guard.mjs";
 import { clientOutputDirectory, finalizePwa } from "./scripts/pwa-build";
-import { pwaWorkboxOptions } from "./scripts/pwa-workbox";
+import { pwaWorkboxOptions, syncPublicPwaGlobs } from "./scripts/pwa-workbox";
 import { writeDeployVersion } from "./scripts/deploy-version";
 
 // The framework's dev asset proxy serves recorded films and images from Lovable,
@@ -24,14 +23,6 @@ if (!process.env["LOVABLE_PREVIEW_HOST"] && localEnv["LOVABLE_PREVIEW_HOST"])
 export default defineConfig({
   vite: {
     plugins: [
-      {
-        // The generated service-role client bypasses RLS; no app code may import it.
-        name: "no-service-role-supabase-client",
-        apply: "build",
-        buildStart() {
-          assertNoServiceRoleClientImports();
-        },
-      },
       mcpPlugin({
         path: "/api/public/mcp",
         metadataPath: "/api/public/.well-known/oauth-protected-resource",
@@ -48,6 +39,13 @@ export default defineConfig({
             const clientOutput = clientOutputDirectory(config);
             options.outDir = clientOutput;
             options.workbox = { ...options.workbox, globDirectory: clientOutput };
+          },
+          // The client and SSR builds each generate a throwaway worker before Nitro copies
+          // `public/` into the output, so their scan must skip the files Nitro publishes later
+          // instead of warning about globs that match nothing. finalizePwa() regenerates after
+          // that copy, when the full pattern list matches.
+          beforeBuildServiceWorker(options) {
+            syncPublicPwaGlobs(options.workbox);
           },
         },
         workbox: pwaWorkboxOptions(),

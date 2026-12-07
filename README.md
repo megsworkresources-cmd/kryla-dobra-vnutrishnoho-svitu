@@ -10,7 +10,7 @@ Production is deployed on Vercel: **https://kryla-dobra-vnutrishnoho-svitu.verce
 
 Vercel builds from the repository using `vercel.json`; pushing to `main` deploys the app. The Lovable editor is optional and its sync is independent of the live Vercel site.
 
-Check the live page and all 18 recorded films after a deploy:
+Check the live page, the offline page and manifest, and all 19 recorded films after a deploy:
 
 ```sh
 bun run verify:deploy
@@ -20,7 +20,7 @@ The check reads `/version.json` and fails unless it names the commit it is check
 
 The production check also probes Supabase Auth with an expired token: it confirms the Site URL fallback, the `/caregiver-login` and `/reset-password` callbacks, and that a foreign origin is rejected. It creates no account and sends no email. Pass `--skip-auth` to bypass it; a custom `--base` skips it automatically.
 
-The same check runs daily at 06:17 UTC in GitHub Actions (`.github/workflows/deploy-health.yml`) and can be started manually from the Actions tab with **Run workflow**. If it fails, the workflow opens or updates a GitHub issue assigned to the repository owner, so GitHub’s usual issue notifications apply; close the issue once the check is green.
+The same check runs in GitHub Actions on every push to `main`, daily at 06:17 UTC, and on demand from the Actions tab with **Run workflow** (`.github/workflows/deploy-health.yml`). If it fails, the workflow opens or updates a GitHub issue assigned to the repository owner, so GitHub’s usual issue notifications apply; close the issue once the check is green.
 
 ### Drilling the alert webhook
 

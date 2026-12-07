@@ -4,14 +4,15 @@
  * password.
  *
  * `deploy-health-probe` is a pg_cron job (migrations `20261203042000` and
- * `20261203220000`) that fetches production's `/version.json` and main's head from GitHub's
- * public API every 15 minutes at :02, :17, :32 and :47,
- * then compares them — no GitHub token and no workflow dispatch, so nothing can be blocked
- * by a missing Vault secret. `deploy-health-alert` (`20261203070000`) posts a bad verdict to
+ * `20261203220000`) that fetches production's `/version.json`, main's head from GitHub's
+ * public API, the six app pages, `/offline.html`, `/manifest.webmanifest` and `/sw.js` (for
+ * both precache markers) every 15 minutes at :02, :17, :32 and :47, then compares them — no
+ * GitHub token and no workflow dispatch, so nothing can be blocked by a missing Vault
+ * secret. `deploy-health-alert` (`20261203070000`) posts a bad verdict to
  * the Vault webhook `deploy_alert_webhook_url` within minutes, so it does not wait for the
  * next push or the late daily run. The view `public.deploy_health_probe_health` exposes the
  * last settled verdict, the day's counts and whether that webhook exists: two public commit
- * shas, an HTTP status and a boolean, never page content or account data.
+ * shas, a verdict and a boolean, never page content or account data.
  *
  *   node scripts/deploy-health-probe-health.mjs
  *

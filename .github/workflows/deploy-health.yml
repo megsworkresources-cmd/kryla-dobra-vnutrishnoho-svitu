@@ -1,7 +1,8 @@
-# Checks the production deployment (page, privacy, canonical, sitemap, robots,
-# Supabase auth redirects and video streaming) on every push to main, every day,
-# and on demand. The script uses only Node.js built-ins, so no dependency
-# install is needed.
+# Checks the production deployment (page, privacy, canonical, sitemap, robots, the
+# offline page and manifest, the service worker's precache, Supabase auth redirects
+# and video streaming) on every push to main, every day, and on demand, then reads
+# the quarter-hourly probe's verdict and the alert and report-watch jobs. The script
+# uses only Node.js built-ins, so no dependency install is needed.
 
 name: Deploy health check
 
@@ -69,10 +70,11 @@ jobs:
         run: node scripts/verify-deploy.mjs --expect "${{ github.sha }}"
       - name: Check the production probe
         # pg_cron job `deploy-health-probe` does the check itself every 15 minutes: it fetches
-        # /version.json and main's head from GitHub's public API and records whether they
-        # match, so no Vault token is involved. A stopped job, a stale deployment, a site
-        # that stopped naming its commit, or an unreadable GitHub answer is red here
-        # instead of being a row nobody looks at. pg_cron job `deploy-health-alert` also
+        # /version.json, main's head from GitHub's public API, the six pages, /offline.html,
+        # /manifest.webmanifest and /sw.js (for both precache markers), and records whether
+        # they match, so no Vault token is involved. A stopped job, a stale deployment, a
+        # page that stopped rendering, an offline file that 404s, or an unreadable GitHub
+        # answer is red here instead of being a row nobody looks at. pg_cron job `deploy-health-alert` also
         # posts a bad verdict to the webhook in Vault `deploy_alert_webhook_url` within
         # minutes; this step says so when that webhook is missing or was rejected.
         run: node scripts/deploy-health-probe-health.mjs

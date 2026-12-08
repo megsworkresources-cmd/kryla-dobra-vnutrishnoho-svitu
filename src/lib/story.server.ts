@@ -15,7 +15,9 @@ const StorySchema = z.object({
   closing: z.string(),
 });
 
-export type Story = z.infer<typeof StorySchema>;
+/** The provider that actually wrote a returned story, so the app can name it. */
+export type StoryWriter = "anthropic" | "openai";
+export type Story = z.infer<typeof StorySchema> & { writer: StoryWriter };
 export type StoryData = z.infer<typeof StoryInput>;
 export type StoryErrorCode = "config" | "credits" | "busy" | "denied" | "unavailable" | "fail";
 
@@ -94,7 +96,11 @@ function statusOf(error: unknown): number {
   return Number.isFinite(status) && status > 0 ? status : 0;
 }
 
-function normalizeStory(out: z.infer<typeof StorySchema>, lang: "uk" | "en"): Story {
+function normalizeStory(
+  out: z.infer<typeof StorySchema>,
+  lang: "uk" | "en",
+  writer: StoryWriter,
+): Story {
   const scenes = out.scenes
     .slice(0, 4)
     .map((scene) => ({ text: scene.text.trim().slice(0, 1400) }))
@@ -104,6 +110,7 @@ function normalizeStory(out: z.infer<typeof StorySchema>, lang: "uk" | "en"): St
     title: out.title.trim().slice(0, 140),
     scenes,
     closing: out.closing.trim().slice(0, 400),
+    writer,
   };
 }
 
@@ -162,7 +169,7 @@ export async function generateStory(input: StoryData, apiKey: string | undefined
             ? { anthropic: { thinking: { type: "adaptive" }, effort: "low" } }
             : { openai: { store: false } },
       });
-      const story = normalizeStory(await result.output, input.lang);
+      const story = normalizeStory(await result.output, input.lang, provider.id);
       const screen = screenStory(
         [story.title, ...story.scenes.map((scene) => scene.text), story.closing].join("\n"),
       );

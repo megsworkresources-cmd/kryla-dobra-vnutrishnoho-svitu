@@ -42,7 +42,13 @@ type Feeling = (typeof FEELINGS)[number][0];
 type StoryPlace = "garden" | "forest" | "meadow" | "clouds" | "sky" | "studio" | "path" | "safe";
 const isStoryPlace = (id: string): id is StoryPlace =>
   ["garden", "forest", "meadow", "clouds", "sky", "studio", "path", "safe"].includes(id);
-type Story = { title: string; scenes: { text: string }[]; closing: string };
+type Story = {
+  title: string;
+  scenes: { text: string }[];
+  closing: string;
+  /** Which provider wrote it; absent on ready-made and app-written stories. */
+  writer?: "anthropic" | "openai";
+};
 
 function Choice({
   selected,
@@ -237,7 +243,7 @@ function StoryCompanion() {
               </fieldset>
               <p className="rounded-2xl bg-secondary p-3 text-sm text-secondary-foreground">
                 {t(
-                  "Коли казкар доступний, до Claude надсилаються лише твій вік, мова й три вибори вище. Без імені, власних слів і збереження казки. Інакше казка складається на пристрої.",
+                  "Коли казкар доступний, до Claude або OpenAI надсилаються лише твій вік, мова й три вибори вище. Без імені, власних слів і збереження казки. Інакше казка складається на пристрої.",
                 )}
               </p>
               <Btn onClick={() => void generate()} disabled={loading} className="w-full">
@@ -289,7 +295,9 @@ function StoryCompanion() {
               <p className="text-xs font-extrabold uppercase tracking-wide text-muted-foreground">
                 {t(
                   source === "ai"
-                    ? "Нова казка з Claude"
+                    ? story.writer === "openai"
+                      ? "Нова казка з OpenAI"
+                      : "Нова казка з Claude"
                     : source === "ready"
                       ? "Готова казка"
                       : "Складено в застосунку",

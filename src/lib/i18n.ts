@@ -124,8 +124,8 @@ const EN: Record<string, string> = {
   "Як зв’язатися щодо даних": "How to get in touch about your data",
   "Застосунок «Тихе Місце» веде приватна особа. Це оператор даних, описаних на цій сторінці.":
     "Quiet Place is run by a private individual, who is the controller of the data described on this page.",
-  "З питаннями про доступ, виправлення, видалення чи скаргу на відповідь штучного інтелекту пишіть на адресу нижче: це єдина пошта для таких звернень, і її читає автор застосунку. Акаунт дорослого найшвидше видалити на сторінці «Для дорослих».":
-    "For access, correction, deletion or a complaint about an AI reply, write to the address below: it is the only mailbox for such requests, and the app's author reads it. The quickest way to delete a grown-up account is the “For grown-ups” page.",
+  "З питаннями про доступ, виправлення, видалення чи скаргу на відповідь штучного інтелекту пишіть на адресу нижче: це єдина пошта для таких звернень, і її читає автор застосунку. Відповідаємо на такі звернення протягом одного робочого дня. Акаунт дорослого найшвидше видалити на сторінці «Для дорослих».":
+    "For access, correction, deletion or a complaint about an AI reply, write to the address below: it is the only mailbox for such requests, and the app's author reads it. We reply to such requests within one business day. The quickest way to delete a grown-up account is the “For grown-ups” page.",
   "Дані дитини залишаються на пристрої": "A child's data stays on the device",
   "Малюнки, вибір емоцій, прогрес і налаштування зберігаються лише на цьому пристрої. Дитині не потрібен акаунт, і ми не збираємо її ім’я, фото чи місцезнаходження. Застосунок також тримає копію своїх сторінок на пристрої, щоб працювати без інтернету.":
     "Drawings, feeling choices, progress and settings are stored only on this device. Children need no account, and we never collect their name, photo or location. The app also keeps a copy of its pages on the device so it can work offline.",

@@ -56,6 +56,9 @@ export async function suggestActivity(text: string, age: string, lang: "uk" | "e
       lang === "en" ? `${system}\nAlways answer in English (US), warmly and simply.` : system,
     messages: [{ role: "user", content: text }],
     maxOutputTokens: 1500,
+    // The page promises the child's words are sent once, so a retry must not
+    // resend them: the same reason the story call sets this.
+    maxRetries: 0,
     providerOptions: {
       openai: {
         forceReasoning: true,

@@ -28,7 +28,11 @@ it("falls back to the second provider after a retryable upstream failure", async
   });
   stream.mockImplementationOnce(() => ({ output: Promise.resolve(story) }));
 
-  await expect(generateStory(choices, "test-key")).resolves.toMatchObject({ title: "Тиха зоря" });
+  // The label must name the writer that produced it, not the first choice.
+  await expect(generateStory(choices, "test-key")).resolves.toMatchObject({
+    title: "Тиха зоря",
+    writer: "openai",
+  });
   expect(stream).toHaveBeenCalledTimes(2);
   expect(stream.mock.calls[0]?.[0].model).not.toBe(stream.mock.calls[1]?.[0].model);
 });

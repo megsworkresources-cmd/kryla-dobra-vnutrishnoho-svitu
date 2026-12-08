@@ -467,8 +467,8 @@ export const EXTRAS: Record<string, string> = {
   /* AI-off copy and the expanded app-written story */
   "Обери друга, місце й настрій — і казка складеться саме для тебе.":
     "Choose a friend, a place and a mood — and a story will take shape just for you.",
-  "Коли казкар доступний, до Claude надсилаються лише твій вік, мова й три вибори вище. Без імені, власних слів і збереження казки. Інакше казка складається на пристрої.":
-    "When the storyteller is available, only your age, language and the three choices above are sent to Claude. No name, no words of your own, and the story is not stored. Otherwise the story is made on the device.",
+  "Коли казкар доступний, до Claude або OpenAI надсилаються лише твій вік, мова й три вибори вище. Без імені, власних слів і збереження казки. Інакше казка складається на пристрої.":
+    "When the storyteller is available, only your age, language and the three choices above are sent to Claude or OpenAI. No name, no words of your own, and the story is not stored. Otherwise the story is made on the device.",
   "Казка складається…": "The story is taking shape…",
   "Казкар зараз відпочиває, тому цю казку складено тут, у застосунку. Готові казки чекають у Нічному небі.":
     "The storyteller is resting, so this story was made here in the app. Ready-made stories are waiting in the Night Sky.",

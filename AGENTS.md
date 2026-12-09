@@ -16,7 +16,7 @@
 - Normalize invalid device settings on read without rewriting storage; retain valid child content and progress so recovery is non-destructive.
 - Keep recorded music cancellation synchronous, expose playback failures, and bound decoded caches; late media responses must never restart an exited activity.
 - Use semantic CSS tokens and the shared Btn control for new activity interactions, preserving the storybook design system.
-- Use CDN-hosted recorded Ukrainian instrumental tracks for background music and synthesize only interface/game sounds in `src/lib/audio.ts`; gate every sound and voice on saved settings and start only after the first touch, to respect autoplay rules while keeping recordings out of the repository.
+- Background music is recorded Ukrainian instrumental tracks that ship with the app: the mp3 files live in `public/audio/`, their records in `src/assets/audio/*.mp3.asset.json` point at the app's own `/audio/` paths (pinned by `src/test/music-assets.test.ts`), and the service worker precaches them — never load a track from another host. Synthesize only interface sounds, game effects and the `nature` ambience in `src/lib/audio.ts`; gate every sound and voice on saved settings and start only after the first touch, to respect autoplay rules.
 - Characters speak through the shared `CharacterSay` component with a visible caption, so spoken instructions always have a written equivalent.
 - Back/Next order comes from one list in `src/content/sequence.ts`; add every new page there so navigation never dead-ends.
 - Place the single main landmark around the root Outlet; shared scene frames use non-landmark containers so every page has exactly one main.

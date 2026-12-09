@@ -1,5 +1,5 @@
--- Enforces the promise on /privacy (C3.6.7): a report is deleted no later than 90
--- days after the safety triage owner reviewed it. "Reviewed" is a human act in the
+-- Enforces the promise on /privacy (C3.6.7): a report is deleted about 90 days
+-- after the safety triage owner reviewed it. "Reviewed" is a human act in the
 -- Supabase dashboard, so the row records when that happened, and the daily
 -- **Report retention** workflow deletes rows whose review finished longer ago than
 -- the window.

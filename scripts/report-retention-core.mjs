@@ -1,6 +1,6 @@
 /**
  * Rules for the report retention promised on `/privacy` (C3.6.7): a report is
- * deleted no later than 90 days after it was reviewed. Kept free of I/O so the
+ * deleted about 90 days after it was reviewed. Kept free of I/O so the
  * decision can be unit tested; `scripts/purge-reports.mjs` does the deleting and
  * `supabase/migrations/20261201100000_ai_report_retention.sql` owns the SQL.
  */
@@ -35,8 +35,8 @@ export const HEALTH_MAX_AGE_HOURS = 36;
  * enough. Kept free of I/O so the daily check is testable without a database.
  *
  * `retainDays` is the window the scheduled job actually recorded. The promise on
- * `/privacy` is 90 days, so a job that quietly purges after 120 would pass a status-only
- * check while being wrong.
+ * `/privacy` is about 90 days, so a job that quietly purges after 120 would pass a
+ * status-only check while being wrong.
  *
  * @param {{ status?: string, ranAt?: string | Date, retainDays?: number | string | null, expectedDays?: number, now?: Date, maxAgeHours?: number }} [inputs]
  * @returns {{ ok: boolean, problems: string[], line: string | null }}

@@ -1,5 +1,5 @@
-# Keeps the promise on /privacy that a report is deleted no later than 90 days after
-# the safety triage owner reviewed it (C3.6.7). The deleting itself is scheduled in the
+# Keeps the promise on /privacy that a report is deleted about 90 days after the
+# safety triage owner reviewed it (C3.6.7). The deleting itself is scheduled in the
 # database with pg_cron (supabase/migrations/20261201103000_report_retention_schedule.sql)
 # and runs every day at 04:13 UTC as `postgres`, so the purge no longer depends on this
 # workflow, its runner or its secret: a missing or rotated password cannot stop it.

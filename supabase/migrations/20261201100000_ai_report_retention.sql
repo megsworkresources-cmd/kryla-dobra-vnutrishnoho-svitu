@@ -21,7 +21,7 @@ alter table public.ai_reports
   add column if not exists reviewed_at timestamptz;
 
 comment on column public.ai_reports.reviewed_at is
-  'When the safety triage owner finished reviewing this row; null means still waiting. The retention job deletes reviewed rows 90 days after this moment.';
+  'When the safety triage owner finished reviewing this row; null means still waiting. The retention job deletes reviewed rows about 90 days after this moment.';
 
 -- The retention job only looks at reviewed rows; the partial index keeps that scan
 -- and the delete cheap without touching inserts.

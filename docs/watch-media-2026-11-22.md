@@ -17,7 +17,7 @@ The cards have explicit accessible Play names. The shared player keeps play/paus
 
 ## Requested uploaded set — blocked
 
-At 00:08 UTC on 2026-11-22, neither `/mnt/user-uploads/` nor `/tmp/user-uploads/` contained any MP4, MOV or WebM file. A wider accessible-path search found no `Shadow_to_Bloom` or `output_720x1280` filename, and `app-source-code.zip` contained no video entries. Therefore the three reported Hailuo variants could not be inspected, uploaded to CDN storage, or substituted for the existing sunflower film.
+At 00:08 UTC on 2026-11-22, neither `/mnt/user-uploads/` nor `/tmp/user-uploads/` contained any MP4, MOV or WebM file. A wider accessible-path search found no `Shadow_to_Bloom` or `output_720x1280` filename, and `app-source-code.zip` contained no video entries. Therefore the three reported Hailuo variants could not be inspected, added to the app's own media folder (`public/media/video/`, served by the app at `/media/video/`), or substituted for the existing sunflower film.
 
 The three reported `output_720x1280...mp4` variants remain excluded because the user identified them as Renderforest-watermarked versions of one scene. No watermark removal, cropping, or clean-export claim is made.
 

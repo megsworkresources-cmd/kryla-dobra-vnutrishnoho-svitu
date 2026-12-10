@@ -921,28 +921,75 @@ textarea:focus-visible {
 }
 
 /*
- * Below these heights even the floor-sized painting cannot sit above the floating bar
- * with the blurb, so nothing fits: the bar joins the page after the copy instead of
- * floating over it, and its reserved spacer collapses so no gap is left. Every normal
- * phone stays above the xl limit and keeps the floating bar with a capped painting.
+ * A short portrait window — the preview pane of a phone app, a small phone — cannot hold
+ * the painting and the copy at once: the hero would need the painting's height plus the
+ * blurb, the start button and the grown-up link. With less room than that, the copy rides
+ * up onto her face and the start button falls below the fold.
+ * On these windows the copy leaves the painting here too, as at the larger text sizes:
+ * title, the painting as a band, then the actions. Nothing covers the painting, and the
+ * start button stays in the first screen. Taller phones keep the composition above.
+ * These rules deliberately repeat the portrait block above; keep the two in step.
  */
-@media (max-aspect-ratio: 1 / 1) and (max-height: 720px) {
-  html[data-text="large"] .hero-home > .fixed {
-    position: static;
-    order: 5;
+@media (max-aspect-ratio: 1 / 1) and (max-height: 42rem) {
+  /* The stacked hero is as tall as its parts: no floor to leave blank paper under the bar. */
+  .hero-home {
+    min-height: 100svh;
   }
-  html[data-text="large"] .hero-home > .shrink-0 {
-    height: 0 !important;
+  .hero-copy {
+    display: contents;
+  }
+  .hero-copy-top {
+    order: 1;
+    padding-top: 2rem;
+  }
+  .hero-art {
+    order: 2;
+    position: relative;
+    inset: auto;
+    flex: 1 1 0;
+    height: auto;
+    aspect-ratio: auto;
+    min-height: 8rem;
+    max-height: calc(100svh - 28rem);
+    margin-top: 0.25rem;
+    overflow: hidden;
+  }
+  /* No copy sits over the painting now, so the veils would only wash its colour out. */
+  .hero-veil {
+    display: none;
+  }
+  .hero-art img {
+    object-position: center 45%;
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.25rem), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 1.25rem), transparent);
+  }
+  .hero-copy-bottom {
+    order: 3;
+    margin-top: 0;
+    padding-top: 0.75rem;
+  }
+  /* BottomNav's measured spacer, so the last controls still clear the bar. */
+  .hero-home > .shrink-0 {
+    order: 4;
   }
 }
-@media (max-aspect-ratio: 1 / 1) and (max-height: 780px) {
-  html[data-text="xl"] .hero-home > .fixed {
-    position: static;
-    order: 5;
-  }
-  html[data-text="xl"] .hero-home > .shrink-0 {
-    height: 0 !important;
-  }
+
+/*
+ * The home hero is the whole page, so its bar is the last row in the hero's flow rather
+ * than a layer over it. The copy therefore always ends above the bar, and the "start"
+ * button and the grown-up link can never sit under it — on any phone height, at any
+ * text size and in either language.
+ * When the content fits, the bar lands on the bottom edge of the screen exactly as the
+ * floating bar did. When it does not (large or xl text on a short phone), the bar waits
+ * below the fold and the actions stay visible instead of being covered.
+ * The measured spacer collapses, because the bar now occupies that room itself.
+ */
+.hero-home > .fixed {
+  position: static;
+  order: 5;
+}
+.hero-home > .shrink-0 {
+  height: 0 !important;
 }
 
 /* Between the painting's own proportions and a square window the painting is cropped at

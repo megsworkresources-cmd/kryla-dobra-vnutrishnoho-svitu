@@ -23,10 +23,25 @@ interface SceneProps {
   children: ReactNode;
   /** Image takes top portion only; content sits on paper below. */
   compact?: boolean;
+  /**
+   * Show the whole painting under the title, at its own shape, instead of cropping it as a
+   * backdrop. A tall painting in a short band loses her forehead, so the screens whose
+   * painting is the subject pass this and keep the art whole.
+   */
+  artFit?: boolean;
 }
 
 /** Shared screen frame: illustrated backdrop, top menu (back, home, map, settings) and bottom Back/Next. */
-export function Scene({ image, night, title, back, favHref, children, compact }: SceneProps) {
+export function Scene({
+  image,
+  night,
+  title,
+  back,
+  favHref,
+  children,
+  compact,
+  artFit,
+}: SceneProps) {
   const router = useRouter();
   const t = useT();
   const favs = useStore((s) => s.favorites);
@@ -37,7 +52,7 @@ export function Scene({ image, night, title, back, favHref, children, compact }:
     <div
       className={`relative flex min-h-dvh flex-col overflow-x-clip ${night ? "bg-night text-moon" : "bg-paper"}`}
     >
-      {image && (
+      {image && !artFit && (
         <div
           className={`absolute inset-x-0 top-0 ${compact ? "h-[46vh]" : "h-full"} overflow-hidden`}
           aria-hidden
@@ -109,6 +124,12 @@ export function Scene({ image, night, title, back, favHref, children, compact }:
         </div>
       )}
       <div className="relative z-10 mx-auto w-full max-w-3xl flex-1 animate-fade-up px-4 pb-6 pt-4">
+        {image && artFit && (
+          /* No crop: the box takes the painting's own shape, so her whole face shows. */
+          <div className="mb-4 overflow-hidden rounded-2xl bg-secondary" aria-hidden>
+            <img src={image} alt="" className="block h-auto w-full" />
+          </div>
+        )}
         {children}
       </div>
       <BottomNav night={night} />
@@ -192,6 +213,7 @@ export function Btn({
   children,
   onClick,
   variant = "primary",
+  size = "md",
   disabled,
   className = "",
   type = "button",
@@ -200,6 +222,8 @@ export function Btn({
   children: ReactNode;
   onClick?: () => void;
   variant?: "primary" | "soft" | "honey" | "ghost";
+  /** `sm` keeps the 44px target but takes less room on a busy heading. */
+  size?: "md" | "sm";
   disabled?: boolean;
   className?: string;
   style?: CSSProperties;
@@ -219,8 +243,8 @@ export function Btn({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        "press min-h-12 min-w-11 rounded-full px-5 font-bold shadow-soft hover:brightness-105 disabled:cursor-not-allowed disabled:saturate-50",
-        "inline-flex min-h-12 min-w-11 items-center justify-center gap-2 rounded-full px-5 text-center font-bold shadow-soft transition hover:brightness-105 active:scale-95 disabled:cursor-not-allowed disabled:saturate-50",
+        "press inline-flex min-w-11 items-center justify-center gap-2 rounded-full text-center font-bold shadow-soft transition hover:brightness-105 active:scale-95 disabled:cursor-not-allowed disabled:saturate-50",
+        size === "sm" ? "min-h-11 px-3.5 text-sm" : "min-h-12 px-5",
         v,
         className,
       )}

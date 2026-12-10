@@ -353,7 +353,16 @@ export function playAmbient(kind: Ambient | null) {
     return;
   }
   // A recording that failed must be retryable when the child comes back to the page.
-  if (amb?.kind === kind && amb.style === s.musicStyle && musicStatus !== "error") return;
+  if (amb?.kind === kind && amb.style === s.musicStyle && musicStatus !== "error") {
+    // The scene has not changed, so keep what plays: a phone interruption or a locked
+    // screen can leave the context suspended, and only this call can bring it back —
+    // without it the music went quiet for good until the child tapped the music switch.
+    if (ctx) {
+      ensureRunning(ctx);
+      applyAmbientGain();
+    }
+    return;
+  }
   stopAmbient();
   const c = ac();
   if (!c || !master) return;

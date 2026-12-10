@@ -53,18 +53,14 @@ function Watch() {
                   aria-label={t("Грати: {title}", { title: t(c.title) })}
                   className="paper-card group flex h-full w-full flex-col overflow-hidden rounded-lg p-0 text-left transition active:scale-95"
                 >
-                  <div className="relative aspect-video w-full shrink-0 overflow-hidden">
+                  {/* The still is portrait artwork: a 16:9 window cut the faces off. */}
+                  <div className="relative aspect-[3/4] w-full shrink-0 overflow-hidden">
                     <img
                       src={c.shots[0]?.img}
                       alt=""
                       className="h-full w-full object-cover transition group-hover:scale-105"
                       loading="lazy"
                     />
-                    <span className="absolute inset-0 flex items-center justify-center">
-                      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-card/90 shadow-soft">
-                        <Play className="h-6 w-6" aria-hidden />
-                      </span>
-                    </span>
                     <Glyph emoji={c.icon} className="absolute left-2 top-2 h-7 w-7" />
                   </div>
                   <p className="p-3 text-sm font-bold">{t(c.title)}</p>

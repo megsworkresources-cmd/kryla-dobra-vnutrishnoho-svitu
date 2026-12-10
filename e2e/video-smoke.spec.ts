@@ -196,6 +196,9 @@ test.describe("iPhone WebKit film smoke", () => {
 
     const group = page.getByRole("group", { name: "Запис росту соняшника" });
     await expect(group).toBeVisible();
+    // The garden shows the whole painting under its title, so the stage starts below the
+    // first screen; bring it into view as a child would before expecting it to play.
+    await group.scrollIntoViewIfNeeded();
     const video = group.locator("video");
     await expectPlaying(page, video, { loops: true });
 

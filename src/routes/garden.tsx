@@ -50,7 +50,7 @@ function Garden() {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   return (
-    <Scene image={placeImage("garden")} title="Сад соняшників" back="/world" compact>
+    <Scene image={placeImage("garden")} title="Сад соняшників" back="/world" compact artFit>
       <div
         className={`space-y-4 pt-3 transition-opacity duration-500 sm:pt-[10vh] ${ready ? "opacity-100" : "opacity-0"}`}
       >

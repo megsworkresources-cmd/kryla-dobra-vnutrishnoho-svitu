@@ -64,7 +64,7 @@ function CommunityGarden() {
   const shownName = picked === null || picked >= shared.length ? null : picked + 1;
 
   return (
-    <Scene image={placeImage("garden")} title="Спільний сад" back="/garden" compact>
+    <Scene image={placeImage("garden")} title="Спільний сад" back="/garden" compact artFit>
       <div className="space-y-4 pt-[6vh]">
         {!online && <GardenOfflineNotice />}
         <p className="rounded-2xl bg-paper/85 px-3 py-2 text-sm text-muted-foreground backdrop-blur-sm">
@@ -82,6 +82,7 @@ function CommunityGarden() {
           </p>
           {canWater(wateredOn) ? (
             <Btn
+              size="sm"
               className="mt-3"
               onClick={() => {
                 waterFlower(localDay());
@@ -92,7 +93,7 @@ function CommunityGarden() {
                 filmStart.current?.();
               }}
             >
-              <Droplets size={18} />
+              <Droplets size={16} />
               {t("Полити соняшник")}
             </Btn>
           ) : (

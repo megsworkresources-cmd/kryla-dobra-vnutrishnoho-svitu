@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
-import { Play } from "lucide-react";
+import { Pause, Play } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { Btn } from "./Scene";
 import { useMediaMotion } from "@/hooks/use-media-motion";
@@ -174,6 +174,14 @@ export function StoryFilm({
   const startByHandRef = useRef(startByHand);
   startByHandRef.current = startByHand;
 
+  /** A second tap on the same control stops the footage the first tap started. */
+  const stopByHand = () => {
+    manualRef.current = false;
+    setManual(false);
+    pauseMedia(video.current);
+    pauseOwner.current();
+  };
+
   useEffect(() => {
     if (!startRef) return;
     startRef.current = () => startByHandRef.current();
@@ -229,7 +237,12 @@ export function StoryFilm({
       void media
         .play()
         .then(() => {
-          if (generation !== playbackGeneration.current || !playingNow.current) media.pause();
+          // A film the child started by hand repeats until the child stops it again.
+          if (
+            generation !== playbackGeneration.current ||
+            !(playingNow.current || manualRef.current)
+          )
+            media.pause();
         })
         .catch(() => {
           if (generation !== playbackGeneration.current || !playingNow.current) return;
@@ -318,7 +331,8 @@ export function StoryFilm({
           className="h-full w-full object-cover"
         />
       )}
-      {(!wantsVideo || status === "blocked") && (
+      {/* A quiet film is decorative: the page that owns it already offers its own start. */}
+      {!manual && !quiet && (!wantsVideo || status === "blocked") && status !== "error" && (
         <button
           type="button"
           onClick={startByHand}
@@ -327,6 +341,18 @@ export function StoryFilm({
           className="absolute bottom-3 left-1/2 z-20 flex h-12 w-12 -translate-x-1/2 items-center justify-center rounded-full bg-card/90 text-card-foreground shadow-soft transition active:scale-95"
         >
           <Play size={20} aria-hidden />
+        </button>
+      )}
+      {/* Reduced motion keeps the still until the child asks, so the same tap turns it off. */}
+      {manual && !motion && status !== "error" && (
+        <button
+          type="button"
+          onClick={stopByHand}
+          aria-label={t("Пауза")}
+          title={t("Пауза")}
+          className="absolute bottom-3 left-1/2 z-20 flex h-12 w-12 -translate-x-1/2 items-center justify-center rounded-full bg-card/90 text-card-foreground shadow-soft transition active:scale-95"
+        >
+          <Pause size={20} aria-hidden />
         </button>
       )}
       {wantsVideo && status !== "ready" && !(quiet && status === "blocked") && (

@@ -65,7 +65,7 @@ function CommunityGarden() {
 
   return (
     <Scene image={placeImage("garden")} title="Спільний сад" back="/garden" compact artFit>
-      <div className="space-y-4 pt-[6vh]">
+      <div className="space-y-4 pt-3 sm:pt-[6vh]">
         {!online && <GardenOfflineNotice />}
         <p className="rounded-2xl bg-paper/85 px-3 py-2 text-sm text-muted-foreground backdrop-blur-sm">
           {t(

@@ -32,6 +32,9 @@ playwright-report/
 blob-report/
 test-results/
 
+# Local review screenshots and one-off check scripts
+artifacts/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

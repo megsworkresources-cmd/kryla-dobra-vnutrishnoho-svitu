@@ -844,16 +844,17 @@ textarea:focus-visible {
     overflow: hidden;
     /* The copy is bottom-aligned, so a tall painting could carry the description card
        up onto her chin. The cap trims the painting's last edge (the fade hides the cut),
-       never her face, and keeps the card below it at every phone height. Width stays the
-       screen's: the capped height must crop the photo, not narrow it. The cap is loose
-       enough that her body fills the band, so the paper gap under her stays small. */
+       never her face, and keeps the card below it at every phone height and in either
+       language, whose longer text lifts the card. The cap is loose enough that her body
+       fills the band, so the paper gap under her stays small. */
+    /* The cap must crop the painting, not narrow it: with only a height and an aspect
+       ratio, the width would shrink to the capped height and leave paper at the side. */
     width: 100%;
     max-height: calc(100svh - 17rem);
   }
   /* The painting ends above the buttons, so it fades into the paper over its last part,
      the same way the top fades in: no cut edge shows where the artwork stops. */
   .hero-art img {
-    object-position: center 52%;
     -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent 100%);
     mask-image: linear-gradient(to bottom, #000 60%, transparent 100%);
   }

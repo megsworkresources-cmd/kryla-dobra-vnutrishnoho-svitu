@@ -50,8 +50,6 @@ export function StoryFilm({
   const video = useRef<HTMLVideoElement>(null);
   const pauseOwner = useRef(onPause);
   pauseOwner.current = onPause;
-  /** A film that has already shown a picture keeps it through a seek; no banner flash. */
-  const shownPicture = useRef(false);
   const playingNow = useRef(playing);
   playingNow.current = playing;
   const playbackGeneration = useRef(0);
@@ -291,10 +289,10 @@ export function StoryFilm({
           }
           if (playingNow.current || manualRef.current) pauseOwner.current();
         }}
-        onWaiting={() => {
-          // Seeking between beats fires `waiting` every time. Only a film that has not
-          // shown a frame yet needs the loading banner; a running film keeps its picture.
-          if (!shownPicture.current) setStatus("loading");
+        onWaiting={(event) => {
+          // Seeking to the next beat fires `waiting` every time, but the film still shows
+          // its last picture then; only a film with no frame to show needs the banner.
+          if (!event.currentTarget.seeking) setStatus("loading");
         }}
         playsInline
         loop={offset === null}
@@ -317,7 +315,6 @@ export function StoryFilm({
         onPlaying={() => {
           const media = video.current;
           if (!media) return;
-          shownPicture.current = true;
           ownPause.current = false;
           const stillWanted =
             (playingNow.current || manualRef.current) && (motion || manualRef.current);

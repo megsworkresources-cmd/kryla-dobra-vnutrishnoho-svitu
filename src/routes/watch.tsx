@@ -63,7 +63,9 @@ function Watch() {
                     />
                     <Glyph emoji={c.icon} className="absolute left-2 top-2 h-7 w-7" />
                   </div>
-                  <p className="p-3 text-sm font-bold">{t(c.title)}</p>
+                  {/* Two lines are reserved for every title, so the pictures in a row
+                      share one height instead of stepping up and down. */}
+                  <p className="line-clamp-2 min-h-16 p-3 text-sm font-bold">{t(c.title)}</p>
                 </button>
               </li>
             ))}

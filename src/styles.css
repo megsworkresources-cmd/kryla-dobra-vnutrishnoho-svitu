@@ -842,12 +842,20 @@ textarea:focus-visible {
     aspect-ratio: 1088 / 1920;
     bottom: auto;
     overflow: hidden;
+    /* The copy is bottom-aligned, so a tall painting could carry the description card
+       up onto her chin. The cap trims the painting's last edge (the fade hides the cut),
+       never her face, and keeps the card below it at every phone height. Width stays the
+       screen's: the capped height must crop the photo, not narrow it. The cap is loose
+       enough that her body fills the band, so the paper gap under her stays small. */
+    width: 100%;
+    max-height: calc(100svh - 17rem);
   }
-  /* The painting now ends above the buttons, so soften its last few centimetres into
-     the paper: no cut edge shows where the artwork stops. */
+  /* The painting ends above the buttons, so it fades into the paper over its last part,
+     the same way the top fades in: no cut edge shows where the artwork stops. */
   .hero-art img {
-    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 4.5rem), transparent);
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 4.5rem), transparent);
+    object-position: center 52%;
+    -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 60%, transparent 100%);
   }
 }
 
@@ -903,9 +911,10 @@ textarea:focus-visible {
     /* Bias the crop down so the height that is left after the cap goes below her chin:
        her whole head sits in a band as short as 10rem without touching the fade. */
     object-position: center 45%;
-    /* Only the last sliver softens into the paper, so the band never fades over her chin. */
-    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.25rem), transparent);
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 1.25rem), transparent);
+    /* It fades into the paper over its last part, as the top fades in, so no cut edge
+       shows where the band stops. */
+    -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
   }
   html[data-text="large"] .hero-copy-bottom,
   html[data-text="xl"] .hero-copy-bottom {
@@ -960,8 +969,8 @@ textarea:focus-visible {
   }
   .hero-art img {
     object-position: center 45%;
-    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.25rem), transparent);
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 1.25rem), transparent);
+    -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
   }
   .hero-copy-bottom {
     order: 3;

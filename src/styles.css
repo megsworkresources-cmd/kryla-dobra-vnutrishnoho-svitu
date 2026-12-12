@@ -982,6 +982,49 @@ textarea:focus-visible {
   .hero-home > .shrink-0 {
     order: 4;
   }
+  /*
+   * Large and xl text on a short window: the title, the band, the blurb and the button
+   * together overrun the first screen, so the start button waits below the fold. Give
+   * back the title's extra size, most of the band and the gaps between the parts; the
+   * band still shows her eyes, nose and chin, and the button lands in the first screen.
+   */
+  html[data-text="large"] .hero-title,
+  html[data-text="xl"] .hero-title {
+    font-size: 1.5rem;
+  }
+  html[data-text="large"] .hero-copy-top,
+  html[data-text="xl"] .hero-copy-top {
+    /* Narrower sides keep the tagline on one line, so the title block stays short. */
+    padding-inline: 1rem;
+  }
+  html[data-text="large"] .hero-copy-top p,
+  html[data-text="xl"] .hero-copy-top p {
+    margin-top: 0.5rem;
+    font-size: 1rem;
+  }
+  html[data-text="large"] .hero-art,
+  html[data-text="xl"] .hero-art {
+    /* The band keeps a share of the window's width, so her eyes stay inside it on a
+       wider phone as well as on the narrowest one. */
+    min-height: max(6rem, 40vw);
+  }
+  html[data-text="large"] .hero-blurb,
+  html[data-text="xl"] .hero-blurb {
+    padding-block: 0.375rem;
+    line-height: 1.3;
+  }
+  html[data-text="large"] .hero-copy-bottom > a,
+  html[data-text="xl"] .hero-copy-bottom > a {
+    margin-top: 0.5rem;
+    /* One size down and narrower sides keep the label on one line, so the button keeps
+       its minimum height instead of growing to two lines. */
+    padding-inline: 1rem;
+    font-size: 1rem;
+  }
+  html[data-text="large"] .hero-copy-bottom > div,
+  html[data-text="xl"] .hero-copy-bottom > div {
+    margin-top: 0.25rem;
+  }
 }
 
 /*

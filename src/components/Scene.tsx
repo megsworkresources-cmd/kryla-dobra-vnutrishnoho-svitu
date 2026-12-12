@@ -113,7 +113,7 @@ export function Scene({
         </div>
       </header>
       {title && (
-        <div className="relative z-20 mx-auto mt-3 w-full max-w-3xl px-4">
+        <div className="scene-title relative z-20 mx-auto mt-3 w-full max-w-3xl px-4">
           <h1
             className={`inline-block rounded-2xl px-4 py-2 font-display text-2xl font-bold shadow-soft backdrop-blur-sm sm:text-3xl ${
               night ? "bg-night/60 text-moon" : "bg-paper/85 text-ink"
@@ -123,11 +123,16 @@ export function Scene({
           </h1>
         </div>
       )}
-      <div className="relative z-10 mx-auto w-full max-w-3xl flex-1 animate-fade-up px-4 pb-6 pt-4">
+      <div className="scene-body relative z-10 mx-auto w-full max-w-3xl flex-1 animate-fade-up px-4 pb-6 pt-4">
         {image && artFit && (
-          /* No crop: the box takes the painting's own shape, so her whole face shows. */
-          <div className="mb-4 overflow-hidden rounded-2xl bg-secondary" aria-hidden>
-            <img src={image} alt="" className="block h-auto w-full" />
+          /* No crop: the box takes the painting's own shape, so her whole face shows.
+             The height cap (see `.art-fit` in styles.css) keeps the painting short
+             enough for the first card to stay in the first screen on a small phone. */
+          <div
+            className="art-fit mx-auto mb-4 w-fit max-w-full overflow-hidden rounded-2xl bg-secondary"
+            aria-hidden
+          >
+            <img src={image} alt="" className="block h-auto w-auto max-w-full" />
           </div>
         )}
         {children}

@@ -930,6 +930,68 @@ textarea:focus-visible {
  * start button stays in the first screen. Taller phones keep the composition above.
  * These rules deliberately repeat the portrait block above; keep the two in step.
  */
+
+/*
+ * The garden screens show the whole painting under the title instead of cropping it as a
+ * backdrop. It keeps its own shape; only its height is capped, by what the screen leaves:
+ * `100svh` is the window, and the `rem` part is everything before the first card — the
+ * menu, the title, the card's own opening and the bottom bar. `rem` grows with the text
+ * size, so bigger text takes its room from the painting on any window. The `svh`/`rem`
+ * pair keeps the painting from growing past the composition on a tall phone.
+ */
+.art-fit img {
+  height: min(calc(100svh - 23.5rem), 38svh, 26rem);
+}
+html[data-text="large"] .art-fit img {
+  height: min(calc(100svh - 26.5rem), 20svh, 26rem);
+}
+html[data-text="xl"] .art-fit img {
+  height: min(calc(100svh - 26rem), 14svh, 26rem);
+}
+/*
+ * A short window with larger text: the painting's own margin and the space above the
+ * cards are the cheapest room left, so most of them go. No control goes under 44px, and
+ * the painting is never cropped.
+ */
+@media (max-height: 36rem) {
+  html[data-text="large"] .art-fit,
+  html[data-text="xl"] .art-fit {
+    margin-bottom: 0.25rem;
+  }
+  html[data-text="large"] .art-fit ~ div,
+  html[data-text="xl"] .art-fit ~ div {
+    padding-top: 0.25rem;
+  }
+  /* The largest text on a short window also makes the title two lines and the menu two
+     rows. The title steps down one size to keep one line, with tighter padding. Only the
+     screens that show the painting are touched, so every other page keeps its layout. */
+  html[data-text="xl"] main:has(.art-fit) header {
+    padding-top: 0.5rem;
+    row-gap: 0.25rem;
+  }
+  html[data-text="xl"] main:has(.art-fit) h1 {
+    font-size: 1.25rem;
+    padding-block: 0.25rem;
+  }
+}
+
+/*
+ * A short window: the frame gives up its air above the content, so a tall portrait and the
+ * control under it stay above the fixed bar on the first screen. No control goes under 44px
+ * and the portrait keeps its size; only the gaps before the first card shrink.
+ */
+@media (max-height: 36rem) {
+  .scene-title {
+    margin-top: 0.25rem;
+  }
+  .scene-body {
+    padding-top: 0.25rem;
+  }
+  .scene-body [role="tabpanel"] {
+    margin-top: 0.25rem;
+  }
+}
+
 @media (max-aspect-ratio: 1 / 1) and (max-height: 42rem) {
   /* The stacked hero is as tall as its parts: no floor to leave blank paper under the bar. */
   .hero-home {

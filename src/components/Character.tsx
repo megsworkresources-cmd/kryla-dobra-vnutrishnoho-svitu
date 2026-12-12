@@ -259,7 +259,9 @@ export function CharacterSay({
     if (state === "loading" || state === "playing") return;
     speak(text, { who });
   }, [text, autoSpeak, voiceOn, who, audioReady]);
-  const h = { sm: "h-24", md: "h-32 sm:h-40", lg: "h-44 sm:h-56" }[size];
+  // Character portraits stay large enough to read a face on a small phone; the speech
+  // bubble sits beside them, so a taller portrait does not cover the caption.
+  const h = { sm: "h-36 sm:h-40", md: "h-40 sm:h-48", lg: "h-52 sm:h-64" }[size];
   const motion = action
     ? `animate-act-${action}`
     : mood === "cheer"

@@ -175,12 +175,15 @@
 @utility veil-bottom {
   background: var(--veil-bottom);
 }
+/* Lightens the foot of a photo for the copy over it. The hero keeps it low and weak: the
+   description card carries its own paper backing, and a long wash erased the girl's dress
+   from the waist down. */
 @utility veil-home {
   background: linear-gradient(
     to top,
-    oklch(0.975 0.018 85 / 0.9) 0%,
-    oklch(0.975 0.018 85 / 0.6) 18%,
-    transparent 40%
+    oklch(0.975 0.018 85 / 0.55) 0%,
+    oklch(0.975 0.018 85 / 0.2) 12%,
+    transparent 32%
   );
 }
 @utility veil-night {
@@ -845,18 +848,20 @@ textarea:focus-visible {
     /* The copy is bottom-aligned, so a tall painting could carry the description card
        up onto her chin. The cap trims the painting's last edge (the fade hides the cut),
        never her face, and keeps the card below it at every phone height and in either
-       language, whose longer text lifts the card. The cap is loose enough that her body
-       fills the band, so the paper gap under her stays small. */
+       language, whose longer text lifts the card. The cap is loose enough that most of
+       her dress, her hands and the sunflower stay in view. */
     /* The cap must crop the painting, not narrow it: with only a height and an aspect
        ratio, the width would shrink to the capped height and leave paper at the side. */
     width: 100%;
-    max-height: calc(100svh - 17rem);
+    max-height: calc(100svh - 15rem);
   }
   /* The painting ends above the buttons, so it fades into the paper over its last part,
-     the same way the top fades in: no cut edge shows where the artwork stops. */
+     the same way the top fades in: no cut edge shows where the artwork stops. The fade
+     is short and late, so her dress and hands stay solid rather than dissolving at the
+     waist. */
   .hero-art img {
-    -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 60%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 85%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 85%, transparent 100%);
   }
 }
 
@@ -908,9 +913,10 @@ textarea:focus-visible {
        her whole head sits in a band as short as 10rem without touching the fade. */
     object-position: center 45%;
     /* It fades into the paper over its last part, as the top fades in, so no cut edge
-       shows where the band stops. */
-    -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
+       shows where the band stops. The fade stays short, so the band shows her face,
+       braids and hands instead of only her head. */
+    -webkit-mask-image: linear-gradient(to bottom, #000 85%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 85%, transparent 100%);
   }
   html:is([data-text="large"], [data-text="xl"]) .hero-copy-bottom {
     order: 3;
@@ -965,8 +971,9 @@ textarea:focus-visible {
   }
   .hero-art img {
     object-position: center 45%;
-    -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
+    /* A short, late fade keeps her face and hands in view in the band. */
+    -webkit-mask-image: linear-gradient(to bottom, #000 85%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 85%, transparent 100%);
   }
   .hero-copy-bottom {
     order: 3;

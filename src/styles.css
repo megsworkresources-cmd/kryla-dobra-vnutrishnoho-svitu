@@ -175,12 +175,15 @@
 @utility veil-bottom {
   background: var(--veil-bottom);
 }
+/* Lightens the foot of a photo for the copy over it. The hero keeps it low and weak: the
+   description card carries its own paper backing, and a long wash erased the girl's dress
+   from the waist down. */
 @utility veil-home {
   background: linear-gradient(
     to top,
-    oklch(0.975 0.018 85 / 0.9) 0%,
-    oklch(0.975 0.018 85 / 0.6) 18%,
-    transparent 40%
+    oklch(0.975 0.018 85 / 0.55) 0%,
+    oklch(0.975 0.018 85 / 0.2) 12%,
+    transparent 32%
   );
 }
 @utility veil-night {
@@ -842,12 +845,23 @@ textarea:focus-visible {
     aspect-ratio: 1088 / 1920;
     bottom: auto;
     overflow: hidden;
+    /* The copy is bottom-aligned, so a tall painting could carry the description card
+       up onto her chin. The cap trims the painting's last edge (the fade hides the cut),
+       never her face, and keeps the card below it at every phone height and in either
+       language, whose longer text lifts the card. The cap is loose enough that most of
+       her dress, her hands and the sunflower stay in view. */
+    /* The cap must crop the painting, not narrow it: with only a height and an aspect
+       ratio, the width would shrink to the capped height and leave paper at the side. */
+    width: 100%;
+    max-height: calc(100svh - 15rem);
   }
-  /* The painting now ends above the buttons, so soften its last few centimetres into
-     the paper: no cut edge shows where the artwork stops. */
+  /* The painting ends above the buttons, so it fades into the paper over its last part,
+     the same way the top fades in: no cut edge shows where the artwork stops. The fade
+     is short and late, so her dress and hands stay solid rather than dissolving at the
+     waist. */
   .hero-art img {
-    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 4.5rem), transparent);
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 4.5rem), transparent);
+    -webkit-mask-image: linear-gradient(to bottom, #000 85%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 85%, transparent 100%);
   }
 }
 
@@ -859,12 +873,10 @@ textarea:focus-visible {
  * Portrait tablets hit the same wall, so this covers every window taller than it is wide.
  */
 @media (max-aspect-ratio: 1 / 1) {
-  html[data-text="large"] .hero-copy,
-  html[data-text="xl"] .hero-copy {
+  html:is([data-text="large"], [data-text="xl"]) .hero-copy {
     display: contents;
   }
-  html[data-text="large"] .hero-copy-top,
-  html[data-text="xl"] .hero-copy-top {
+  html:is([data-text="large"], [data-text="xl"]) .hero-copy-top {
     order: 1;
     /* The default 5rem of sky above the title is the cheapest room to give back: it buys
        the painting the height it needs to keep her chin out of the fade while the blurb
@@ -872,8 +884,7 @@ textarea:focus-visible {
     padding-top: 3rem;
   }
   /* The painting keeps the space the copy leaves, between the title and the actions. */
-  html[data-text="large"] .hero-art,
-  html[data-text="xl"] .hero-art {
+  html:is([data-text="large"], [data-text="xl"]) .hero-art {
     order: 2;
     position: relative;
     inset: auto;
@@ -894,28 +905,26 @@ textarea:focus-visible {
   }
   /* No copy sits over the painting at these sizes, so the veils that lighten it for
      readable text would only wash the colour out of her face; the picture shows itself. */
-  html[data-text="large"] .hero-veil,
-  html[data-text="xl"] .hero-veil {
+  html:is([data-text="large"], [data-text="xl"]) .hero-veil {
     display: none;
   }
-  html[data-text="large"] .hero-art img,
-  html[data-text="xl"] .hero-art img {
+  html:is([data-text="large"], [data-text="xl"]) .hero-art img {
     /* Bias the crop down so the height that is left after the cap goes below her chin:
        her whole head sits in a band as short as 10rem without touching the fade. */
     object-position: center 45%;
-    /* Only the last sliver softens into the paper, so the band never fades over her chin. */
-    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.25rem), transparent);
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 1.25rem), transparent);
+    /* It fades into the paper over its last part, as the top fades in, so no cut edge
+       shows where the band stops. The fade stays short, so the band shows her face,
+       braids and hands instead of only her head. */
+    -webkit-mask-image: linear-gradient(to bottom, #000 85%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 85%, transparent 100%);
   }
-  html[data-text="large"] .hero-copy-bottom,
-  html[data-text="xl"] .hero-copy-bottom {
+  html:is([data-text="large"], [data-text="xl"]) .hero-copy-bottom {
     order: 3;
     margin-top: 0;
     padding-top: 1rem;
   }
   /* BottomNav's measured spacer, so the last controls still clear the bar. */
-  html[data-text="large"] .hero-home > .shrink-0,
-  html[data-text="xl"] .hero-home > .shrink-0 {
+  html:is([data-text="large"], [data-text="xl"]) .hero-home > .shrink-0 {
     order: 4;
   }
 }
@@ -927,7 +936,8 @@ textarea:focus-visible {
  * up onto her face and the start button falls below the fold.
  * On these windows the copy leaves the painting here too, as at the larger text sizes:
  * title, the painting as a band, then the actions. Nothing covers the painting, and the
- * start button stays in the first screen. Taller phones keep the composition above.
+ * actions keep the first screen on every short phone, down to the start button and the
+ * grown-up link, at every text size. Taller phones keep the composition above.
  * These rules deliberately repeat the portrait block above; keep the two in step.
  */
 @media (max-aspect-ratio: 1 / 1) and (max-height: 42rem) {
@@ -935,12 +945,20 @@ textarea:focus-visible {
   .hero-home {
     min-height: 100svh;
   }
+  /* Layout sizes here are flat px, not rem: rem grows with the large and xl text sizes,
+     and that is exactly the room the actions need on a short window. */
   .hero-copy {
     display: contents;
   }
   .hero-copy-top {
     order: 1;
-    padding-top: 2rem;
+    padding-top: 16px;
+    /* Narrower sides keep the tagline on one line even on a 280px window: a wrapped
+       line costs as much room as the grown-up link needs. */
+    padding-inline: 12px;
+  }
+  .hero-copy-top p {
+    margin-top: 8px;
   }
   .hero-art {
     order: 2;
@@ -949,8 +967,13 @@ textarea:focus-visible {
     flex: 1 1 0;
     height: auto;
     aspect-ratio: auto;
-    min-height: 8rem;
-    max-height: calc(100svh - 28rem);
+    /* The band is the whole picture now, so it grows into the room the copy leaves:
+       a taller window shows her braids and shoulders, and the shortest window keeps
+       the start button and the grown-up link in the first screen instead of filling
+       with painting. The picture is wider than the band, so a shorter band crops her
+       rather than shrinking her. */
+    min-height: clamp(112px, calc(100svh - 368px), 160px);
+    max-height: 160px;
     margin-top: 0.25rem;
     overflow: hidden;
   }
@@ -958,19 +981,92 @@ textarea:focus-visible {
   .hero-veil {
     display: none;
   }
-  .hero-art img {
+  /* `.hero-home` here, because no copy covers the painting any more: the crop can look
+     at her face instead of biasing up to keep it clear of the blurb, which left the
+     band showing little more than the sky and the top of her head. */
+  .hero-home .hero-art img {
     object-position: center 45%;
-    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.25rem), transparent);
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 1.25rem), transparent);
+    /* The painting is wider than the band, so a wider image scales it up: her head,
+       braids and hands fill the band instead of sitting small in a strip of field,
+       and the sides crop evenly. */
+    width: 115%;
+    margin-left: -7.5%;
+    /* A short, late fade keeps her face and hands in view in the band. */
+    -webkit-mask-image: linear-gradient(to bottom, #000 85%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 85%, transparent 100%);
   }
   .hero-copy-bottom {
     order: 3;
     margin-top: 0;
-    padding-top: 0.75rem;
+    padding-top: 4px;
+    /* The wider blurb card wraps less, so the short window loses a line or two. */
+    padding-inline: 12px;
+  }
+  /* A tighter card and a shorter gap above the start button buy the grown-up link its
+     place in the first screen on a 305x542 window, without touching the band again. */
+  .hero-blurb {
+    padding-block: 6px;
+  }
+  .hero-copy-bottom > a {
+    margin-top: 8px;
+    /* The xl minimum height (3.5rem = 70px) would push the link down; 44px is still a
+       full touch target. */
+    min-height: 44px;
+  }
+  .hero-copy-bottom > div {
+    margin-top: 4px;
+  }
+  .hero-copy-bottom > div > a {
+    min-height: 44px;
   }
   /* BottomNav's measured spacer, so the last controls still clear the bar. */
   .hero-home > .shrink-0 {
     order: 4;
+  }
+  /*
+   * Large and xl text on a short window: the title, the band, the blurb and the button
+   * together overrun the first screen, so the start button waits below the fold. Give
+   * back the title's extra size, most of the band and the gaps between the parts; the
+   * band still shows her eyes, nose and chin, and the start button and the grown-up
+   * link stay in the first screen.
+   */
+  html:is([data-text="large"], [data-text="xl"]) .hero-title {
+    font-size: 1.5rem;
+  }
+  html:is([data-text="large"], [data-text="xl"]) .hero-copy-top {
+    /* Narrower sides keep the tagline on one line, so the title block stays short. */
+    padding-inline: 12px;
+    /* The portrait block above gives the sky back at 3rem, which is 60px at xl text on a
+       short window; that is the room the start button and the grown-up link need. */
+    padding-top: 16px;
+  }
+  html:is([data-text="large"], [data-text="xl"]) .hero-copy-bottom {
+    padding-top: 4px;
+  }
+  html:is([data-text="large"], [data-text="xl"]) .hero-copy-top p {
+    margin-top: 8px;
+    font-size: 1rem;
+  }
+  html:is([data-text="large"], [data-text="xl"]) .hero-art {
+    /* The band keeps a share of the window's width, so her eyes stay inside it on a
+       wider phone as well as on the narrowest one, and the flat cap leaves the taller
+       text the room the actions need. */
+    min-height: max(112px, 40vw);
+    max-height: 160px;
+  }
+  html:is([data-text="large"], [data-text="xl"]) .hero-blurb {
+    padding-block: 4px;
+    line-height: 1.2;
+  }
+  html:is([data-text="large"], [data-text="xl"]) .hero-copy-bottom > div {
+    margin-top: 4px;
+  }
+  html:is([data-text="large"], [data-text="xl"]) .hero-copy-bottom > a {
+    margin-top: 8px;
+    /* One size down and narrower sides keep the label on one line, so the button keeps
+       its minimum height instead of growing to two lines. */
+    padding-inline: 1rem;
+    font-size: 1rem;
   }
 }
 

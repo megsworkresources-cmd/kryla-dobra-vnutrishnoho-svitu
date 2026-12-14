@@ -63,7 +63,9 @@ function Watch() {
                     />
                     <Glyph emoji={c.icon} className="absolute left-2 top-2 h-7 w-7" />
                   </div>
-                  <p className="p-3 text-sm font-bold">{t(c.title)}</p>
+                  {/* Three lines cover the longest title in either language, so every card
+                      shares one height and no title is cut. */}
+                  <p className="line-clamp-3 min-h-21 p-3 text-sm font-bold">{t(c.title)}</p>
                 </button>
               </li>
             ))}

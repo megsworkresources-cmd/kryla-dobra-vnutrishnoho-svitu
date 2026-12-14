@@ -289,7 +289,11 @@ export function StoryFilm({
           }
           if (playingNow.current || manualRef.current) pauseOwner.current();
         }}
-        onWaiting={() => setStatus("loading")}
+        onWaiting={(event) => {
+          // Seeking to the next beat fires `waiting` every time, but the film still shows
+          // its last picture then; only a film with no frame to show needs the banner.
+          if (!event.currentTarget.seeking) setStatus("loading");
+        }}
         playsInline
         loop={offset === null}
         preload="metadata"

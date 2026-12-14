@@ -936,9 +936,9 @@ textarea:focus-visible {
  * up onto her face and the start button falls below the fold.
  * On these windows the copy leaves the painting here too, as at the larger text sizes:
  * title, the painting as a band, then the actions. Nothing covers the painting, and the
- * actions keep the first screen on every short phone; only the shortest windows — about
- * 480px tall at xl text — still push the start button just below it. Taller phones keep
- * the composition above.
+ * actions keep the first screen on every short phone, down to the start button and the
+ * grown-up link; only the shortest windows — about 480px tall at xl text — still push the
+ * start button just below it. Taller phones keep the composition above.
  * These rules deliberately repeat the portrait block above; keep the two in step.
  */
 @media (max-aspect-ratio: 1 / 1) and (max-height: 42rem) {
@@ -960,7 +960,12 @@ textarea:focus-visible {
     flex: 1 1 0;
     height: auto;
     aspect-ratio: auto;
-    min-height: 8rem;
+    /* The band is the whole picture now, so it grows into the room the copy leaves:
+       a taller window shows her braids and shoulders, and the shortest window keeps
+       the start button and the grown-up link in the first screen instead of filling
+       with painting. The picture is wider than the band, so a shorter band crops her
+       rather than shrinking her. */
+    min-height: clamp(8rem, calc(100svh - 22rem), 10rem);
     max-height: calc(100svh - 28rem);
     margin-top: 0.25rem;
     overflow: hidden;
@@ -969,8 +974,16 @@ textarea:focus-visible {
   .hero-veil {
     display: none;
   }
-  .hero-art img {
+  /* `.hero-home` here, because no copy covers the painting any more: the crop can look
+     at her face instead of biasing up to keep it clear of the blurb, which left the
+     band showing little more than the sky and the top of her head. */
+  .hero-home .hero-art img {
     object-position: center 45%;
+    /* The painting is wider than the band, so a wider image scales it up: her head,
+       braids and hands fill the band instead of sitting small in a strip of field,
+       and the sides crop evenly. */
+    width: 115%;
+    margin-left: -7.5%;
     /* A short, late fade keeps her face and hands in view in the band. */
     -webkit-mask-image: linear-gradient(to bottom, #000 85%, transparent 100%);
     mask-image: linear-gradient(to bottom, #000 85%, transparent 100%);
@@ -978,7 +991,15 @@ textarea:focus-visible {
   .hero-copy-bottom {
     order: 3;
     margin-top: 0;
-    padding-top: 0.75rem;
+    padding-top: 0.5rem;
+  }
+  /* A tighter card and a shorter gap above the start button buy the grown-up link its
+     place in the first screen on a 305x542 window, without touching the band again. */
+  .hero-blurb {
+    padding-block: 0.5rem;
+  }
+  .hero-copy-bottom > a {
+    margin-top: 0.75rem;
   }
   /* BottomNav's measured spacer, so the last controls still clear the bar. */
   .hero-home > .shrink-0 {

@@ -965,7 +965,7 @@ textarea:focus-visible {
        the start button and the grown-up link in the first screen instead of filling
        with painting. The picture is wider than the band, so a shorter band crops her
        rather than shrinking her. */
-    min-height: clamp(8rem, calc(100svh - 22rem), 10rem);
+    min-height: clamp(7rem, calc(100svh - 23rem), 10rem);
     max-height: calc(100svh - 28rem);
     margin-top: 0.25rem;
     overflow: hidden;
